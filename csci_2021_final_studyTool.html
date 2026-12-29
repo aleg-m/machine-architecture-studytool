@@ -1,0 +1,2378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSCI 2021 Duolingo-Style Interactive Study Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f0f9ff;
+      color: #0f172a;
+    }
+
+    code, pre {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    /* Duolingo-inspired tactile 3D button press */
+    .btn-3d-sky {
+      background-color: #0284c7;
+      color: #ffffff;
+      border-bottom: 4px solid #0369a1;
+      transition: transform 0.08s ease, background-color 0.15s ease, border-bottom-width 0.08s ease;
+    }
+    .btn-3d-sky:hover:not(:disabled) {
+      background-color: #0369a1;
+    }
+    .btn-3d-sky:active:not(:disabled) {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+    }
+
+    .btn-3d-emerald {
+      background-color: #10b981;
+      color: #ffffff;
+      border-bottom: 4px solid #047857;
+      transition: transform 0.08s ease, background-color 0.15s ease, border-bottom-width 0.08s ease;
+    }
+    .btn-3d-emerald:hover:not(:disabled) {
+      background-color: #059669;
+    }
+    .btn-3d-emerald:active:not(:disabled) {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+    }
+
+    .btn-3d-slate {
+      background-color: #ffffff;
+      color: #0f172a;
+      border: 2px solid #cbd5e1;
+      border-bottom: 4px solid #cbd5e1;
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-3d-slate:hover:not(:disabled) {
+      background-color: #f8fafc;
+      border-color: #94a3b8;
+    }
+    .btn-3d-slate:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+
+    .node-3d-active {
+      box-shadow: 0 7px 0 #0369a1, 0 14px 24px -6px rgba(2, 132, 199, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .node-3d-active:hover {
+      transform: translateY(-2px);
+    }
+    .node-3d-active:active {
+      transform: translateY(4px);
+      box-shadow: 0 3px 0 #0369a1, 0 6px 12px -4px rgba(2, 132, 199, 0.35);
+    }
+
+    .node-3d-complete {
+      box-shadow: 0 7px 0 #047857, 0 14px 24px -6px rgba(16, 185, 129, 0.32);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .node-3d-complete:hover {
+      transform: translateY(-2px);
+    }
+    .node-3d-complete:active {
+      transform: translateY(4px);
+      box-shadow: 0 3px 0 #047857, 0 6px 12px -4px rgba(16, 185, 129, 0.32);
+    }
+
+    .node-3d-locked {
+      box-shadow: 0 6px 0 #94a3b8;
+    }
+
+    /* Custom subtle scrollbars */
+    .study-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .study-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .study-scroll::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+    .study-scroll::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+
+    .notes-prose table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.85rem 0;
+      font-size: 0.875rem;
+    }
+    .notes-prose th {
+      background-color: #e0f2fe;
+      color: #0369a1;
+      font-weight: 700;
+      text-align: left;
+      padding: 0.55rem 0.75rem;
+      border: 1px solid #bae6fd;
+    }
+    .notes-prose td {
+      padding: 0.5rem 0.75rem;
+      border: 1px solid #e2e8f0;
+      vertical-align: top;
+    }
+    .notes-prose tr:nth-child(even) td {
+      background-color: #f8fafc;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-sky-50 text-slate-900 antialiased selection:bg-sky-200 selection:text-sky-950">
+
+  <!-- Top Gamified HUD Bar -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b-2 border-sky-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand / Course Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-sky-600 text-white flex items-center justify-center shadow-sm border-b-4 border-sky-800">
+          <!-- CPU / Book Geometric Icon -->
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16" rx="2" />
+            <rect x="9" y="9" width="6" height="6" rx="1" />
+            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-sky-950">CSCI 2021 Studio</h1>
+            <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-700 border border-sky-200">
+              Machine Architecture
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 font-medium">Interactive Skill Tree, Notes &amp; 70-Question Exam Bank</p>
+        </div>
+      </div>
+
+      <!-- HUD Stats & Controls -->
+      <div class="flex items-center flex-wrap gap-2 sm:gap-3">
+        <!-- Streak Pill -->
+        <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-amber-50 border-2 border-amber-200 text-amber-700 font-bold text-sm" title="Daily Study Streak">
+          <svg class="w-4 h-4 fill-amber-500 text-amber-600" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2.25c.41 0 .8.2.1.04.22-.18.42-.38.58-.61 2.2 3.07 3.82 6.02 3.82 8.82 0 1.44-.44 2.78-1.2 3.89.38-.23.72-.52 1-.86.44-.54.73-1.18.85-1.87.12-.69.72-1.15 1.42-1.05.68.1 1.15.72 1.06 1.4-.3 2.15-1.36 4.08-3.01 5.45C15.93 20.69 14.05 21.5 12 21.5c-4.42 0-8-3.58-8-8 0-3.82 2.21-7.45 4.83-10.33.36-.4.87-.67 1.4-.77.26-.05.51-.15.77-.15Z" />
+          </svg>
+          <span id="hud-streak">1</span>
+          <span class="text-xs font-semibold text-amber-600 hidden md:inline">day</span>
+        </div>
+
+        <!-- XP Pill -->
+        <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-sky-100 border-2 border-sky-300 text-sky-800 font-bold text-sm" title="Total Experience Points">
+          <svg class="w-4 h-4 fill-sky-600 text-sky-700" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z" />
+          </svg>
+          <span id="hud-xp">0</span>
+          <span class="text-xs font-bold text-sky-700">XP</span>
+        </div>
+
+        <!-- Hearts Pill -->
+        <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-rose-50 border-2 border-rose-200 text-rose-700 font-bold text-sm" title="Hearts Remaining (Max 5)">
+          <svg class="w-4 h-4 fill-rose-500 text-rose-600" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+          <span id="hud-hearts">5</span>/5
+        </div>
+
+        <!-- Mistake Log Button -->
+        <button id="open-mistakes-btn" type="button" class="btn-3d-slate px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <span>Mistakes</span>
+          <span id="hud-mistakes-count" class="px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-700 text-xs font-extrabold">0</span>
+        </button>
+
+        <!-- Exam Prep Mode Toggle -->
+        <button id="toggle-exam-mode-btn" type="button" class="px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold border-2 transition cursor-pointer flex items-center gap-1.5 bg-sky-50 border-sky-300 text-sky-800 hover:bg-sky-100" title="Unlock all 7 units immediately for exam review">
+          <svg class="w-4 h-4 text-sky-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+          </svg>
+          <span id="exam-mode-label">Unlock All: OFF</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-12">
+
+    <!-- Status Banner (non-blocking inline notification) -->
+    <div id="global-notice" class="hidden rounded-2xl px-4 py-3 border-2 text-sm font-semibold flex items-center justify-between gap-3"></div>
+
+    <!-- Hero Summary Card -->
+    <section class="bg-white rounded-3xl border-2 border-sky-200 p-6 sm:p-8 shadow-sm">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div class="space-y-2 max-w-2xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-extrabold uppercase tracking-wider">
+            <svg class="w-3.5 h-3.5 text-sky-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+            </svg>
+            <span>C Source to Execution Pipeline</span>
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-sky-950 tracking-tight">
+            Master Every Module Before Midterm &amp; Final Exams
+          </h2>
+          <p class="text-slate-600 text-sm sm:text-base leading-relaxed">
+            Work along the winding 7-unit path: read structured study notes with tables and code snippets, then test your understanding with <span class="font-bold text-sky-800">10 multiple-choice questions per unit</span> (70 questions total).
+          </p>
+        </div>
+
+        <!-- Overall Mastery Card -->
+        <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-4 sm:p-5 min-w-[260px] space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-sky-800">Course Mastery</span>
+            <span id="mastery-percent" class="text-lg font-extrabold text-sky-700">0%</span>
+          </div>
+          <div class="w-full h-3.5 bg-sky-200/80 rounded-full overflow-hidden">
+            <div id="mastery-bar" class="h-full bg-sky-600 rounded-full transition-all duration-500" style="width: 0%;"></div>
+          </div>
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-600">
+            <span><strong id="completed-units-count" class="text-sky-950">0</strong> / 7 Units Completed</span>
+            <button id="reset-progress-btn" type="button" class="text-rose-600 hover:text-rose-700 underline font-bold cursor-pointer">
+              Reset Data
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1. Winding Skill Tree Section -->
+    <section id="skill-tree-section" class="bg-white rounded-3xl border-2 border-sky-200 p-6 sm:p-8 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-6 border-b border-sky-100">
+        <div>
+          <h3 class="text-xl sm:text-2xl font-extrabold text-sky-950 flex items-center gap-2.5">
+            <svg class="w-6 h-6 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+              <line x1="8" y1="2" x2="8" y2="18" />
+              <line x1="16" y1="6" x2="16" y2="22" />
+            </svg>
+            <span>Winding Skill Tree</span>
+          </h3>
+          <p class="text-sm text-slate-500 mt-1">Select an unlocked module to study its notes or launch its 10-question quiz.</p>
+        </div>
+
+        <div class="flex items-center gap-3 text-xs font-bold">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Completed
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 border border-sky-300">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span> Unlocked
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> Locked
+          </span>
+        </div>
+      </div>
+
+      <!-- Winding Path Container -->
+      <div id="skill-tree-container" class="relative py-8 flex flex-col items-center space-y-6"></div>
+    </section>
+
+    <!-- 4. Video Hub Section -->
+    <section id="video-hub-section" class="bg-white rounded-3xl border-2 border-sky-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-sky-100 pb-5">
+        <div>
+          <h3 class="text-xl sm:text-2xl font-extrabold text-sky-950 flex items-center gap-2.5">
+            <svg class="w-6 h-6 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="5 3 19 12 5 21 5 3" />
+            </svg>
+            <span>Video Hub &amp; Topic Guides</span>
+          </h3>
+          <p class="text-sm text-slate-500 mt-1">
+            Official course playlist plus targeted video lessons mapped to each CSCI 2021 topic.
+          </p>
+        </div>
+
+        <a href="https://youtube.com/playlist?list=PLYyFtI1LKwpinvg7bICOMqtwe_ydpfHp4&si=0YgX3Gm8jiZkIvDX"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="btn-3d-sky px-4 py-2.5 rounded-2xl text-sm font-bold inline-flex items-center gap-2 self-start md:self-auto">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+          <span>Open Full Course Playlist</span>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+            <polyline points="15 3 21 3 21 9" />
+            <line x1="10" y1="14" x2="21" y2="3" />
+          </svg>
+        </a>
+      </div>
+
+      <!-- Featured Course Playlist Card -->
+      <div class="rounded-2xl bg-sky-50 border-2 border-sky-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-sky-600 text-white uppercase tracking-wide">
+            Course Playlist
+          </span>
+          <h4 class="text-base sm:text-lg font-extrabold text-sky-950">
+            CSCI 2021 Lecture &amp; Review Video Playlist
+          </h4>
+          <p class="text-xs sm:text-sm text-slate-600">
+            Covers machine architecture concepts, caches, optimization, virtual memory, and linking walk-throughs.
+          </p>
+          <p class="text-xs font-mono text-sky-800 break-all">
+            https://youtube.com/playlist?list=PLYyFtI1LKwpinvg7bICOMqtwe_ydpfHp4&amp;si=0YgX3Gm8jiZkIvDX
+          </p>
+        </div>
+        <a href="https://youtube.com/playlist?list=PLYyFtI1LKwpinvg7bICOMqtwe_ydpfHp4&si=0YgX3Gm8jiZkIvDX"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="btn-3d-slate px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-sky-800 shrink-0 inline-flex items-center gap-1.5">
+          <span>Watch Playlist</span>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </a>
+      </div>
+
+      <!-- Topic-Matched Video Grid -->
+      <div id="video-hub-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+  </main>
+
+  <!-- Dedicated Unit Modal (Scrollable Notes + 10-Question MCQ Quiz) -->
+  <div id="unit-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white w-full max-w-4xl rounded-3xl border-2 border-sky-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <!-- Modal Header -->
+      <div class="px-5 sm:px-7 py-4 bg-sky-50 border-b-2 border-sky-200 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="modal-unit-badge" class="w-10 h-10 rounded-2xl bg-sky-600 text-white font-extrabold flex items-center justify-center shrink-0">
+            1
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-sky-700" id="modal-unit-subtitle">Unit 1</div>
+            <h3 id="modal-unit-title" class="text-lg sm:text-xl font-extrabold text-sky-950 truncate">Unit Title</h3>
+          </div>
+        </div>
+
+        <button id="close-unit-modal-btn" type="button" class="w-10 h-10 rounded-2xl bg-white border-2 border-slate-200 hover:bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 cursor-pointer" aria-label="Close Unit Modal">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Mode Switcher Tabs inside Modal -->
+      <div class="px-5 sm:px-7 pt-3 bg-white border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
+        <div class="flex items-center gap-2">
+          <button id="tab-notes-btn" type="button" class="px-4 py-2.5 rounded-t-2xl text-sm font-extrabold border-b-4 border-sky-600 text-sky-800 bg-sky-50/70 flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+            </svg>
+            <span>Study Notes</span>
+          </button>
+
+          <button id="tab-quiz-btn" type="button" class="px-4 py-2.5 rounded-t-2xl text-sm font-extrabold border-b-4 border-transparent text-slate-500 hover:text-sky-800 flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 11l3 3L22 4" />
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+            </svg>
+            <span>10-Question Quiz</span>
+          </button>
+        </div>
+
+        <div id="modal-best-score" class="text-xs font-bold text-slate-500 pb-2"></div>
+      </div>
+
+      <!-- Scrollable Notes View (max-h-[75vh] and overflow-y-auto mandated) -->
+      <div id="unit-notes-view" class="p-5 sm:p-7 max-h-[75vh] overflow-y-auto study-scroll notes-prose space-y-6">
+        <div id="unit-notes-content"></div>
+
+        <div class="pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p class="text-xs text-slate-500 font-medium">
+            Ready to test your mastery? Complete all 10 questions to earn bonus XP and unlock the next unit.
+          </p>
+          <button id="start-unit-quiz-btn" type="button" class="btn-3d-sky px-5 py-3 rounded-2xl text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer">
+            <span>Start 10-Question Quiz</span>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12" />
+              <polyline points="12 5 19 12 12 19" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Interactive 10-Question Quiz View -->
+      <div id="unit-quiz-view" class="hidden p-5 sm:p-7 max-h-[75vh] overflow-y-auto study-scroll space-y-5">
+        <!-- Quiz Progress Header -->
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex-1">
+            <div class="flex items-center justify-between text-xs font-extrabold text-sky-800 mb-1.5">
+              <span id="quiz-q-counter">Question 1 of 10</span>
+              <span id="quiz-score-tracker">Score: 0 / 0</span>
+            </div>
+            <div class="w-full h-3 bg-sky-100 rounded-full overflow-hidden border border-sky-200">
+              <div id="quiz-progress-bar" class="h-full bg-sky-600 rounded-full transition-all duration-300" style="width: 10%;"></div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-extrabold shrink-0">
+            <svg class="w-4 h-4 fill-rose-500 text-rose-600" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+            </svg>
+            <span id="quiz-hearts-display">5</span>
+          </div>
+        </div>
+
+        <!-- Zero-Hearts Refill Banner -->
+        <div id="out-of-hearts-banner" class="hidden rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-900 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="text-sm font-semibold">
+            You are out of hearts! Refill your 5 hearts to keep answering quiz questions.
+          </div>
+          <button id="refill-hearts-btn" type="button" class="btn-3d-emerald px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="1 4 1 10 7 10" />
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+            </svg>
+            <span>Refill 5 Hearts</span>
+          </button>
+        </div>
+
+        <!-- Active Question Card -->
+        <div id="quiz-question-box" class="space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <span id="quiz-topic-pill" class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-extrabold">Topic</span>
+            <span class="text-xs font-bold text-slate-400">+15 XP per correct answer</span>
+          </div>
+
+          <h4 id="quiz-question-prompt" class="text-base sm:text-lg font-extrabold text-slate-900 leading-snug"></h4>
+          <pre id="quiz-question-code" class="hidden rounded-2xl bg-slate-900 text-sky-100 p-4 text-xs sm:text-sm overflow-x-auto border border-slate-800"></pre>
+
+          <!-- Options List -->
+          <div id="quiz-options-list" class="space-y-2.5"></div>
+
+          <!-- Submit / Next Action Row -->
+          <div class="pt-2 flex items-center justify-between gap-3">
+            <button id="quiz-back-to-notes-btn" type="button" class="btn-3d-slate px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+              <span>Review Notes</span>
+            </button>
+
+            <div class="flex items-center gap-2.5">
+              <button id="submit-answer-btn" type="button" class="btn-3d-sky px-5 py-2.5 rounded-2xl text-sm font-extrabold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                Submit Answer
+              </button>
+              <button id="next-question-btn" type="button" class="hidden btn-3d-emerald px-5 py-2.5 rounded-2xl text-sm font-extrabold inline-flex items-center gap-1.5 cursor-pointer">
+                <span id="next-question-label">Next Question</span>
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Feedback Banner Area (Green Success or Rose Alert Banner) -->
+          <div id="quiz-feedback-banner" class="hidden"></div>
+        </div>
+
+        <!-- Quiz Summary Card -->
+        <div id="quiz-summary-box" class="hidden rounded-3xl bg-sky-50 border-2 border-sky-200 p-6 text-center space-y-4">
+          <div class="w-14 h-14 rounded-2xl bg-emerald-500 text-white mx-auto flex items-center justify-center shadow-sm">
+            <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+              <path d="M4 22h16" />
+              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+            </svg>
+          </div>
+          <h4 class="text-2xl font-extrabold text-sky-950">Unit Quiz Complete!</h4>
+          <p id="quiz-summary-stats" class="text-sm sm:text-base font-bold text-slate-700"></p>
+          <p id="quiz-summary-unlock-msg" class="text-xs sm:text-sm font-semibold text-emerald-700"></p>
+          <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
+            <button id="retake-quiz-btn" type="button" class="btn-3d-slate px-4 py-2.5 rounded-2xl text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="1 4 1 10 7 10" />
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+              </svg>
+              <span>Retake 10 Questions</span>
+            </button>
+            <button id="finish-quiz-close-btn" type="button" class="btn-3d-sky px-5 py-2.5 rounded-2xl text-sm font-extrabold cursor-pointer">
+              Back to Skill Tree
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mistake Log Modal -->
+  <div id="mistakes-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white w-full max-w-3xl rounded-3xl border-2 border-rose-200 shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="px-5 sm:px-7 py-4 bg-rose-50 border-b-2 border-rose-200 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-rose-600 text-white flex items-center justify-center">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-lg sm:text-xl font-extrabold text-rose-950">Mistake Log &amp; Conceptual Review</h3>
+            <p class="text-xs text-rose-700 font-medium">Persisted locally in your browser so you can review tricky concepts.</p>
+          </div>
+        </div>
+
+        <button id="close-mistakes-modal-btn" type="button" class="w-10 h-10 rounded-2xl bg-white border-2 border-rose-200 hover:bg-rose-100 text-rose-700 flex items-center justify-center cursor-pointer" aria-label="Close Mistakes Modal">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="mistakes-list-container" class="p-5 sm:p-7 max-h-[75vh] overflow-y-auto study-scroll space-y-4"></div>
+
+      <div class="px-5 sm:px-7 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <button id="clear-mistakes-btn" type="button" class="text-xs font-bold text-rose-600 hover:text-rose-700 underline cursor-pointer">
+          Clear Mistake Log
+        </button>
+        <button id="done-mistakes-btn" type="button" class="btn-3d-sky px-4 py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'csci2021_duolingo_studio_state_v1';
+      const MAX_HEARTS = 5;
+      const XP_PER_CORRECT = 15;
+      const BONUS_XP_COMPLETION = 50;
+
+      // Verified real YouTube videos mapped to CSCI 2021 topics
+      const CURATED_VIDEOS = [
+        {
+          unitId: 1,
+          topic: 'Foundations & x86-64 Assembly / Stack',
+          title: 'How Assembly Functions Work - The Stack Explained',
+          channel: 'Mxy',
+          url: 'https://www.youtube.com/watch?v=u_-oQx_4jvo'
+        },
+        {
+          unitId: 2,
+          topic: 'CPU Design & Pipelining / Hazards & Forwarding',
+          title: 'Data Hazards in Pipelining: Pipelining Hazards and Case Studies | COA',
+          channel: 'Engineering Funda',
+          url: 'https://www.youtube.com/watch?v=3bkgwvfQSNQ'
+        },
+        {
+          unitId: 2,
+          topic: 'Y86 Pipeline Control Hazards & Mispredictions',
+          title: 'y86 Pipeline Mispredictions',
+          channel: 'Margo Seltzer',
+          url: 'https://www.youtube.com/watch?v=tbkb24iG7Y0'
+        },
+        {
+          unitId: 3,
+          topic: 'CPU Caches & Direct-Mapped Locality',
+          title: '14.2.7 Direct-mapped Caches',
+          channel: 'MIT OpenCourseWare',
+          url: 'https://www.youtube.com/watch?v=p2DReFbW35c'
+        },
+        {
+          unitId: 3,
+          topic: 'Cache Mapping: Direct, Associative & Set Associative',
+          title: 'Cache Memory ||Direct Mapping|Associative Mapping-Set Associative-Computer Organization Architecture',
+          channel: 'Sudhakar Atchala',
+          url: 'https://www.youtube.com/watch?v=beqOrVgxsA0'
+        },
+        {
+          unitId: 4,
+          topic: 'Performance Optimization & Cache Hierarchy',
+          title: 'Code for Game Developers - Cache Levels Demonstration',
+          channel: 'Jorge Rodriguez',
+          url: 'https://www.youtube.com/watch?v=B4DuT61lIPU'
+        },
+        {
+          unitId: 5,
+          topic: 'Virtual Memory, Page Tables & MMU',
+          title: 'Page Tables and MMU: How Virtual Memory Actually Works Behind the Scenes (Animation)',
+          channel: 'BitLemon',
+          url: 'https://www.youtube.com/watch?v=B6tJxvYBNrU'
+        },
+        {
+          unitId: 5,
+          topic: 'Virtual Memory Address Translation Walkthrough',
+          title: 'Virtual Memory: 7 Address Translation Example Walkthrough',
+          channel: 'David Black-Schaffer',
+          url: 'https://www.youtube.com/watch?v=6neHHkI0Z0o'
+        },
+        {
+          unitId: 6,
+          topic: 'Linking (Static vs Dynamic Linking on Linux)',
+          title: 'Static and Dynamic Linking on Linux with gcc',
+          channel: 'embeddedarmdev',
+          url: 'https://www.youtube.com/watch?v=UdMRcJwvWIY'
+        },
+        {
+          unitId: 7,
+          topic: 'Storage Technologies & Memory Hierarchy',
+          title: 'L-3.1: Memory Hierarchy in Computer Architecture | Access time, Speed, Size, Cost | All Imp Points',
+          channel: 'Gate Smashers',
+          url: 'https://www.youtube.com/watch?v=zwovvWfkuSg'
+        },
+        {
+          unitId: 7,
+          topic: 'Memory, Storage, HDD & I/O Polling/Interrupts',
+          title: 'What is Computer Memory, Storage, HDD, Input & Output Devices, Polling Interrupts and CPU? Find Out',
+          channel: 'ISO Training Institute',
+          url: 'https://www.youtube.com/watch?v=-M8T8n9qNgg'
+        }
+      ];
+
+      // 7 Modules with thorough study notes and 10 MCQs each (70 questions total)
+      const COURSE_UNITS = [
+        {
+          id: 1,
+          shortTitle: 'Unit 1',
+          title: 'Foundations & x86-64',
+          subtitle: 'Bits, two\'s complement, endianness, IEEE 754, pointers, struct padding, x86-64 & buffer overflow',
+          notesHtml: `
+            <h4>1.1 Bits, Hex &amp; Two's Complement</h4>
+            <p>1 byte = 8 bits = 2 hex digits. In <strong>two's complement</strong>, the most significant bit has negative weight. To negate a signed binary number, invert all bits and add 1.</p>
+            <pre> 5 = 0000 0101
+-5 = 1111 1010 + 1 = 1111 1011 = 0xFB</pre>
+            <p>For <em>w</em> bits, signed range is <code>-2^(w-1)</code> to <code>2^(w-1) - 1</code>. Signed integer overflow is undefined behavior in C.</p>
+
+            <h4>1.2 Endianness &amp; IEEE 754 Floats</h4>
+            <p>x86-64 is <strong>little-endian</strong>: the least significant byte is stored at the lowest memory address (e.g., <code>0x12345678</code> at <code>0x100</code> stores <code>78 56 34 12</code>).</p>
+            <table>
+              <thead>
+                <tr><th>32-bit Float Field</th><th>Bits</th><th>Role / Formula</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Sign</td><td>1</td><td>0 = positive, 1 = negative</td></tr>
+                <tr><td>Exponent</td><td>8</td><td>Bias = 127; normalized value is <code>(-1)^s * 1.frac * 2^(exp - 127)</code></td></tr>
+                <tr><td>Fraction</td><td>23</td><td>Mantissa fractional bits; all-1s exp with 0 frac = +/-Inf, non-zero frac = NaN</td></tr>
+              </tbody>
+            </table>
+
+            <h4>1.3 C Memory, Struct Padding &amp; x86-64</h4>
+            <ul>
+              <li>Each struct field starts at an offset divisible by its alignment (array elements align by element size); total struct size rounds up to a multiple of the largest alignment.</li>
+              <li>AT&amp;T syntax: <code>op src, dst</code> with suffixes <code>b</code> (1B), <code>w</code> (2B), <code>l</code> (4B), <code>q</code> (8B).</li>
+              <li>Memory addressing: <code>D(Rb, Ri, S)</code> computes <code>Rb + Ri*S + D</code>. <code>leaq</code> computes an address without dereferencing memory; <code>movq</code> accesses memory.</li>
+              <li>First 6 integer/pointer arguments: <code>%rdi, %rsi, %rdx, %rcx, %r8, %r9</code>; return value in <code>%rax</code>. Callee-saved: <code>%rbx, %rbp, %r12-%r15</code>.</li>
+            </ul>
+          `,
+          questions: [
+            {
+              topic: 'Two\'s Complement',
+              prompt: 'What is -12 represented as an 8-bit two\'s complement number in hexadecimal?',
+              code: '// Start with +12 = 0000 1100 (0x0C)\n// Flip bits -> 1111 0011; Add 1 -> ?',
+              options: ['0xF4', '0xEC', '0x8C', '0xF3'],
+              answer: 0,
+              explanation: '+12 in binary is 0000 1100. Flipping the bits gives 1111 0011, and adding 1 yields 1111 0100, which is 0xF4.'
+            },
+            {
+              topic: 'Struct Padding',
+              prompt: 'On a 64-bit x86-64 system, what is sizeof(struct { int i; short s; char c[8]; })?',
+              code: 'struct sample {\n  int i;      // 4 bytes, align 4\n  short s;    // 2 bytes, align 2\n  char c[8];  // 8 bytes (1B each), align 1\n};',
+              options: ['16 bytes', '14 bytes', '18 bytes', '24 bytes'],
+              answer: 0,
+              explanation: 'int i sits at offsets 0..3 (4B), short s at offsets 4..5 (2B), and char c[8] at offsets 6..13 (8B). Adding 2 bytes of tail padding brings the total to 16 bytes (a multiple of max alignment 4).'
+            },
+            {
+              topic: 'Calling Convention',
+              prompt: 'According to the System V AMD64 (x86-64) calling convention, which register holds the third integer or pointer argument?',
+              options: ['%rdx', '%rsi', '%rcx', '%r8'],
+              answer: 0,
+              explanation: 'The first six integer/pointer arguments are passed in %rdi, %rsi, %rdx, %rcx, %r8, and %r9 in that order. Thus the third argument is in %rdx.'
+            },
+            {
+              topic: 'lea vs mov',
+              prompt: 'What is the key difference between movq 8(%rdx), %rax and leaq 8(%rdx), %rax?',
+              options: [
+                'movq reads 8 bytes from memory at (%rdx + 8), while leaq computes (%rdx + 8) without accessing memory',
+                'leaq reads 8 bytes from memory, while movq computes the address without accessing memory',
+                'movq adds 8 to %rdx in place, while leaq shifts %rdx left by 8 bits',
+                'There is no difference when %rdx is non-zero'
+              ],
+              answer: 0,
+              explanation: 'leaq (load effective address) performs address arithmetic and places the resulting address into %rax without touching data memory; movq dereferences memory at %rdx + 8.'
+            },
+            {
+              topic: 'Endianness',
+              prompt: 'On a little-endian x86-64 machine, if int x = 0x12345678 is stored starting at address 0x200, what byte is stored at address 0x200?',
+              options: ['0x78', '0x12', '0x56', '0x34'],
+              answer: 0,
+              explanation: 'Little-endian stores the least significant byte (LSB), 0x78, at the lowest memory address (0x200), followed by 0x56 at 0x201, 0x34 at 0x202, and 0x12 at 0x203.'
+            },
+            {
+              topic: 'Bitwise Shifts',
+              prompt: 'In C, what does a logical right shift of an unsigned integer x by k bits (x >> k) do?',
+              options: [
+                'Shifts bits right by k and fills vacated high-order bits with 0',
+                'Shifts bits right by k and replicates the sign bit into high-order bits',
+                'Multiplies x by 2^k and rounds toward zero',
+                'Rotates low k bits around into the top k bits'
+              ],
+              answer: 0,
+              explanation: 'For unsigned values, >> is a logical shift that shifts bits right by k positions and pads the left side with 0s, corresponding to floor(x / 2^k).'
+            },
+            {
+              topic: 'IEEE 754 Floating Point',
+              prompt: 'In IEEE 754 single-precision (32-bit) floating point, what is the exponent bias and how many fraction bits are used?',
+              options: [
+                'Bias is 127 with 23 fraction bits (and 1 sign bit + 8 exponent bits)',
+                'Bias is 128 with 24 fraction bits',
+                'Bias is 1023 with 52 fraction bits',
+                'Bias is 63 with 24 fraction bits'
+              ],
+              answer: 0,
+              explanation: 'A 32-bit float has 1 sign bit, 8 exponent bits (bias = 2^(8-1) - 1 = 127), and 23 explicit fraction bits.'
+            },
+            {
+              topic: 'Callee vs Caller Saved',
+              prompt: 'Which set of x86-64 registers is designated as callee-saved?',
+              options: [
+                '%rbx, %rbp, and %r12 through %r15',
+                '%rax, %rdi, %rsi, and %rdx',
+                '%rcx, %r8, %r9, and %r10',
+                '%rip, %rsp, and condition flags only'
+              ],
+              answer: 0,
+              explanation: 'A called function must preserve %rbx, %rbp, and %r12-%r15 before returning if it modifies them; %rax, %rcx, %rdx, %rsi, %rdi, and %r8-%r11 are caller-saved.'
+            },
+            {
+              topic: 'Pointer Arithmetic',
+              prompt: 'If int *p is at address 0x1000 and int is 4 bytes, what address does (p + 3) evaluate to?',
+              options: ['0x100C', '0x1003', '0x1007', '0x1012'],
+              answer: 0,
+              explanation: 'Pointer arithmetic scales by sizeof(*p). Adding 3 to an int* adds 3 * 4 = 12 bytes (0x0C), giving 0x1000 + 0x0C = 0x100C.'
+            },
+            {
+              topic: 'Buffer Overflow Defenses',
+              prompt: 'Which defense specifically prevents injected shellcode placed on the stack from executing even if a return address is overwritten?',
+              options: [
+                'Non-executable stack pages (NX / DEP)',
+                'Using %s in scanf instead of %d',
+                'Replacing while loops with for loops',
+                'Setting struct alignment to 1 byte'
+              ],
+              answer: 0,
+              explanation: 'Marking stack virtual memory pages non-executable (NX bit / DEP) causes the CPU to fault if control jumps onto data on the stack. Canaries detect stack smashing, and ASLR randomizes addresses.'
+            }
+          ]
+        },
+        {
+          id: 2,
+          shortTitle: 'Unit 2',
+          title: 'CPU Design & Pipelining',
+          subtitle: 'ISA vs implementation, Y86, logic gates, 5 stages F/D/E/M/W, hazards, forwarding & BTFNT',
+          notesHtml: `
+            <h4>2.1 ISA vs. Implementation &amp; Five Stages</h4>
+            <p>The <strong>ISA</strong> is the architectural contract (instructions, registers, encodings); the <strong>implementation</strong> is the hardware circuit. Pipelining improves throughput by overlapping instructions across five stages: <strong>Fetch (F)</strong>, <strong>Decode (D)</strong>, <strong>Execute (E)</strong>, <strong>Memory (M)</strong>, and <strong>Writeback (W)</strong>.</p>
+            <table>
+              <thead>
+                <tr><th>Stage</th><th>Primary Responsibility</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Fetch (F)</td><td>Read instruction bytes at PC, parse opcode/regs/valC, compute <code>valP</code></td></tr>
+                <tr><td>Decode (D)</td><td>Read source operands (<code>valA</code>, <code>valB</code>) from register file</td></tr>
+                <tr><td>Execute (E)</td><td>ALU operation or address calculation (<code>valE</code>), set condition codes or test jump</td></tr>
+                <tr><td>Memory (M)</td><td>Read (<code>valM</code>) or write data memory</td></tr>
+                <tr><td>Writeback (W)</td><td>Write results to register file and advance PC</td></tr>
+              </tbody>
+            </table>
+
+            <h4>2.2 Clock Period, Latency, Hazards &amp; Forwarding</h4>
+            <ul>
+              <li><strong>Clock period</strong> = slowest stage delay + pipeline register overhead; <strong>latency</strong> = stages * clock period.</li>
+              <li><strong>Without forwarding</strong> (course model): an adjacent producer-consumer register dependency stalls <strong>3 cycles</strong>.</li>
+              <li><strong>With forwarding</strong>: ALU-to-ALU dependencies stall <strong>0 cycles</strong>; a <strong>load/use hazard</strong> (e.g., <code>mrmovq</code> followed immediately by a consumer using that register) stalls <strong>1 cycle</strong>.</li>
+              <li><strong>Control hazards</strong>: BTFNT (Backward Taken, Forward Not Taken) predicts loop back-edges taken and forward jumps not taken; misprediction flushes wrongly fetched instructions.</li>
+            </ul>
+          `,
+          questions: [
+            {
+              topic: 'Y86 Memory Stages',
+              prompt: 'In the 5-stage Y86 pipeline, in which stage does mrmovq D(rB), rA compute the memory address, and in which stage does it read from memory?',
+              options: [
+                'Computes address in Execute (E) and reads memory in Memory (M)',
+                'Computes address in Decode (D) and reads memory in Execute (E)',
+                'Computes address in Fetch (F) and reads memory in Writeback (W)',
+                'Computes address in Memory (M) and reads memory in Writeback (W)'
+              ],
+              answer: 0,
+              explanation: 'mrmovq adds D and R[rB] in the Execute (E) stage to produce valE, then reads M[valE] in the Memory (M) stage to produce valM.'
+            },
+            {
+              topic: 'Clock Period & Latency',
+              prompt: 'A 5-stage pipeline has stage delays of 80 ps, 120 ps, 100 ps, 90 ps, and 60 ps, with 10 ps pipeline register delay. What are the minimum clock period and instruction latency?',
+              options: [
+                'Clock period = 130 ps; Latency = 650 ps',
+                'Clock period = 120 ps; Latency = 450 ps',
+                'Clock period = 90 ps; Latency = 450 ps',
+                'Clock period = 130 ps; Latency = 130 ps'
+              ],
+              answer: 0,
+              explanation: 'Clock period is bounded by the slowest stage plus register delay: max(80,120,100,90,60) + 10 = 120 + 10 = 130 ps. Across 5 stages, latency is 5 * 130 ps = 650 ps.'
+            },
+            {
+              topic: 'Forwarding vs Load/Use',
+              prompt: 'With full forwarding enabled, how many stall cycles occur for a load instruction immediately followed by an instruction that uses the loaded register?',
+              code: 'mrmovq 0(%rbx), %rcx\naddq   %rcx, %rdx',
+              options: ['1 stall cycle', '0 stall cycles', '2 stall cycles', '3 stall cycles'],
+              answer: 0,
+              explanation: 'The loaded value from memory is only available at the end of the Memory (M) stage, whereas addq needs it in Execute (E). The pipeline stalls for 1 cycle and forwards from M.'
+            },
+            {
+              topic: 'BTFNT Branch Prediction',
+              prompt: 'A loop ends with a conditional jump back to an earlier instruction address. What does Backward Taken, Forward Not Taken (BTFNT) predict?',
+              options: [
+                'Predicts Taken because the target is backward (lower address), typical of a loop',
+                'Predicts Not Taken because conditional jumps are usually skipped',
+                'Always alternates Taken and Not Taken on every iteration',
+                'Stalls until the Writeback stage resolves the condition'
+              ],
+              answer: 0,
+              explanation: 'Backward branches (jumping to a lower address) usually correspond to loop back-edges that execute repeatedly, so BTFNT predicts Taken.'
+            },
+            {
+              topic: 'Pipeline Cycle Count',
+              prompt: 'In the course\'s 5-stage pipeline without forwarding, how many stalls does an adjacent producer-consumer data hazard incur?',
+              options: ['3 stall cycles', '1 stall cycle', '0 stall cycles', '5 stall cycles'],
+              answer: 0,
+              explanation: 'Without forwarding, a consumer must wait until the producer writes back to the register file so Decode can read the updated value, resulting in 3 stall cycles for an adjacent dependency.'
+            },
+            {
+              topic: 'Latency vs Throughput',
+              prompt: 'How does pipelining affect instruction latency and instruction throughput compared to an unpipelined single-cycle design with identical total logic?',
+              options: [
+                'Throughput increases substantially while single-instruction latency stays the same or increases slightly due to register overhead',
+                'Both latency and throughput double automatically',
+                'Latency drops to zero while throughput remains unchanged',
+                'Throughput decreases while latency is cut in fifths'
+              ],
+              answer: 0,
+              explanation: 'Pipelining overlaps multiple instructions to boost throughput (items completed per unit time), while adding pipeline register overhead slightly increases or matches single-instruction latency.'
+            },
+            {
+              topic: 'Combinational vs Sequential Logic',
+              prompt: 'Which hardware component updates its stored output only on a clock edge (such as a rising edge) rather than continuously following combinational inputs?',
+              options: [
+                'Flip-flop / hardware register',
+                'Multiplexer (MUX)',
+                'Full adder',
+                'Bitwise AND gate'
+              ],
+              answer: 0,
+              explanation: 'Combinational circuits (gates, adders, MUXes) have outputs determined by current inputs, whereas flip-flops and registers are sequential state elements that sample on clock edges.'
+            },
+            {
+              topic: 'ALU Design Principle',
+              prompt: 'In a typical ALU design, how are multiple operations (like ADD, SUB, AND, XOR) handled before selecting the final result?',
+              options: [
+                'Results are computed in parallel and a multiplexer selects the desired operation output',
+                'Unselected logic gates are physically disconnected from power every cycle',
+                'Only one gate exists and it changes shape per instruction',
+                'Operations are computed sequentially across 64 clock cycles'
+              ],
+              answer: 0,
+              explanation: 'Combinational functional units compute candidate results in parallel, and a control signal drives a multiplexer (MUX) to pick the active result.'
+            },
+            {
+              topic: 'Superscalar Execution',
+              prompt: 'What distinguishes a superscalar processor from a basic scalar pipelined processor?',
+              options: [
+                'It can issue/start more than one instruction per clock cycle using multiple execution units',
+                'It eliminates all caches and executes directly from disk',
+                'It uses only 1-bit registers instead of 64-bit registers',
+                'It disables branch prediction and stalls on every jump'
+              ],
+              answer: 0,
+              explanation: 'Superscalar (multiple-issue) CPUs fetch and dispatch multiple instructions per cycle to parallel functional units, increasing instruction-level parallelism.'
+            },
+            {
+              topic: 'Branch Misprediction Cost',
+              prompt: 'In the textbook\'s Y86 pipeline design, how many cycles are lost on a branch misprediction when flushing wrongly fetched instructions?',
+              options: ['2 cycles', '0 cycles', '6 cycles', '10 cycles'],
+              answer: 0,
+              explanation: 'Because conditional jump resolution happens in the Execute stage after two subsequent instructions have entered Fetch and Decode, a misprediction flushes those 2 instructions, costing 2 cycles.'
+            }
+          ]
+        },
+        {
+          id: 3,
+          shortTitle: 'Unit 3',
+          title: 'CPU Caches',
+          subtitle: 'Locality, C/B/E/S address bit formulas, direct/set-associative/fully-associative, LRU, 3 Cs & AMAT',
+          notesHtml: `
+            <h4>3.1 Cache Address Splitting Formulas</h4>
+            <p>Given cache capacity <code>C</code> (bytes), block size <code>B</code> (bytes), associativity <code>E</code> (lines per set), and <code>m</code>-bit addresses:</p>
+            <pre>Number of blocks = C / B
+Number of sets (S) = C / (B * E)
+Offset bits (b) = log2(B)
+Index bits  (s) = log2(S)
+Tag bits    (t) = m - s - b</pre>
+            <table>
+              <thead>
+                <tr><th>Cache Organization</th><th>Set Count (S)</th><th>Index Bits (s)</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Direct-Mapped (E = 1)</td><td>C / B</td><td>log2(C / B)</td></tr>
+                <tr><td>E-Way Set Associative</td><td>C / (B * E)</td><td>log2(C / (B * E))</td></tr>
+                <tr><td>Fully Associative (E = C / B)</td><td>1</td><td>0</td></tr>
+              </tbody>
+            </table>
+
+            <h4>3.2 Practice Final Q1 Walkthrough (32B Cache, 8B Blocks, 16-bit Addr)</h4>
+            <p><code>int arr[16]</code> starts at <code>0x1000</code> (4B per int, 2 ints per 8B block). Accesses: <code>arr[0]</code> (0x1000), <code>arr[1]</code> (0x1004), <code>arr[2]</code> (0x1008), <code>arr[8]</code> (0x1020), <code>arr[0]</code> (0x1000).</p>
+            <ul>
+              <li><strong>Direct-mapped (4 sets)</strong>: t=11, s=2, b=3. <code>arr[8]</code> (0x1020, set 0) evicts <code>arr[0]</code> (0x1000, set 0), so the final <code>arr[0]</code> is a <strong>miss</strong>.</li>
+              <li><strong>2-way set associative (2 sets)</strong>: t=12, s=1, b=3. Set 0 holds both 0x1000 and 0x1020, so the final <code>arr[0]</code> is a <strong>hit</strong>.</li>
+              <li><strong>Fully associative (1 set, 4 lines)</strong>: t=13, s=0, b=3. Final <code>arr[0]</code> is a <strong>hit</strong>.</li>
+            </ul>
+
+            <h4>3.3 Miss Types, Write Policies &amp; AMAT</h4>
+            <p><strong>Three Cs</strong>: Compulsory (cold), Capacity (working set &gt; cache), Conflict (mapping collisions). <strong>AMAT</strong> = Hit Time + Miss Rate * Miss Penalty. Common modern design: <strong>write-back + write-allocate</strong>.</p>
+          `,
+          questions: [
+            {
+              topic: 'Direct-Mapped Bit Split',
+              prompt: 'A computer has 16-bit memory addresses and a 32-byte direct-mapped cache with 8-byte blocks. How many tag, index, and offset bits are used?',
+              options: [
+                'Tag: 11 bits, Index: 2 bits, Offset: 3 bits',
+                'Tag: 12 bits, Index: 1 bit, Offset: 3 bits',
+                'Tag: 13 bits, Index: 0 bits, Offset: 3 bits',
+                'Tag: 10 bits, Index: 3 bits, Offset: 3 bits'
+              ],
+              answer: 0,
+              explanation: 'Offset = log2(8) = 3 bits. Blocks = 32 / 8 = 4 sets -> Index = log2(4) = 2 bits. Tag = 16 - 2 - 3 = 11 bits.'
+            },
+            {
+              topic: '2-Way Set Associative Bits',
+              prompt: 'With the same 16-bit addresses, 32-byte cache, and 8-byte blocks, what are the tag, index, and offset bits for a 2-way set associative cache?',
+              options: [
+                'Tag: 12 bits, Index: 1 bit, Offset: 3 bits',
+                'Tag: 11 bits, Index: 2 bits, Offset: 3 bits',
+                'Tag: 13 bits, Index: 0 bits, Offset: 2 bits',
+                'Tag: 14 bits, Index: 1 bit, Offset: 1 bit'
+              ],
+              answer: 0,
+              explanation: 'With E = 2 and 4 blocks total, there are S = 4 / 2 = 2 sets. Offset = log2(8) = 3, Index = log2(2) = 1, and Tag = 16 - 1 - 3 = 12 bits.'
+            },
+            {
+              topic: 'Practice Final Cache Trace',
+              prompt: 'In Practice Final Q1 (16-bit addr, 32B cache, 8B blocks, int arr[16] at 0x1000), accesses are arr[0], arr[1], arr[2], arr[8], then arr[0]. In a direct-mapped cache, what happens on the final arr[0]?',
+              code: 'arr[0] -> 0x1000 (set 0)\narr[1] -> 0x1004 (set 0)\narr[2] -> 0x1008 (set 1)\narr[8] -> 0x1020 (set 0)\narr[0] -> 0x1000 (set 0) -> ?',
+              options: [
+                'Cache Miss because 0x1020 mapped to set 0 and evicted block 0x1000-0x1007',
+                'Cache Hit because 0x1000 was the very first element accessed',
+                'Cache Hit because set 1 holds 0x1000',
+                'Cache Miss because int arrays cannot be cached'
+              ],
+              answer: 0,
+              explanation: 'In the 4-set direct-mapped cache, 0x1000 and 0x1020 both map to set 0. Accessing arr[8] (0x1020) evicts the block holding 0x1000..0x1007, causing the later arr[0] access to miss.'
+            },
+            {
+              topic: 'Associativity Eliminates Conflict',
+              prompt: 'In that same access sequence (arr[0], arr[1], arr[2], arr[8], arr[0]), what happens on the final arr[0] in a 2-way set associative cache (with LRU)?',
+              options: [
+                'Cache Hit because set 0 has 2 ways and retains both 0x1000 and 0x1020',
+                'Cache Miss because 2-way caches have no index bits',
+                'Cache Miss because arr[8] evicts all set 0 entries',
+                'Cache Hit only if block size is 16 bytes'
+              ],
+              answer: 0,
+              explanation: 'Set 0 has 2 ways, so it can hold both the 0x1000 block and the 0x1020 block simultaneously without evicting 0x1000.'
+            },
+            {
+              topic: 'Fully Associative Index Bits',
+              prompt: 'How many index bits are used in a fully associative cache?',
+              options: [
+                '0 index bits (all cache lines belong to a single set)',
+                '1 index bit always',
+                'log2(block size) index bits',
+                'Equal to the number of address bits'
+              ],
+              answer: 0,
+              explanation: 'A fully associative cache has 1 set containing all blocks, so log2(1) = 0 index bits are needed.'
+            },
+            {
+              topic: 'Locality Types',
+              prompt: 'Iterating sequentially through elements of a large array (a[0], a[1], a[2], ...) primarily benefits from which property?',
+              options: [
+                'Spatial locality (loading a full cache block brings neighboring elements in)',
+                'Temporal locality only (re-reading the exact same byte every iteration)',
+                'Zero offset bits',
+                'Disabling the cache valid bit'
+              ],
+              answer: 0,
+              explanation: 'Sequential array access reads nearby addresses in order, taking advantage of spatial locality when a multi-byte cache block is fetched on a miss.'
+            },
+            {
+              topic: 'Conflict Misses',
+              prompt: 'Which type of cache miss is reduced by increasing cache associativity (e.g., from direct-mapped to 2-way) while keeping total cache size constant?',
+              options: [
+                'Conflict misses',
+                'Compulsory (cold) misses on first access',
+                'Instruction syntax errors',
+                'Hardware clock period'
+              ],
+              answer: 0,
+              explanation: 'Increasing associativity reduces conflict misses where multiple active blocks compete for the same set despite free capacity in other sets.'
+            },
+            {
+              topic: 'AMAT Formula',
+              prompt: 'If a cache has a 2 ns hit time, a 10% (0.10) miss rate, and a 50 ns miss penalty, what is the Average Memory Access Time (AMAT)?',
+              options: ['7 ns', '52 ns', '12 ns', '5 ns'],
+              answer: 0,
+              explanation: 'AMAT = Hit Time + (Miss Rate * Miss Penalty) = 2 ns + (0.10 * 50 ns) = 2 + 5 = 7 ns.'
+            },
+            {
+              topic: 'Write-Back Policy',
+              prompt: 'In a write-back cache, when is modified data written back to lower-level memory (such as DRAM)?',
+              options: [
+                'When a dirty cache block is evicted (or flushed), not on every individual write hit',
+                'Before every instruction fetch in the pipeline',
+                'Only when the program exits via main()',
+                'Never; caches replace main memory permanently'
+              ],
+              answer: 0,
+              explanation: 'Write-back updates the cache line on a write hit and marks it dirty, deferring the write to memory until that block is evicted.'
+            },
+            {
+              topic: 'Row-Major vs Column-Major',
+              prompt: 'Why is summing a C 2D int matrix row-by-row (outer i, inner j) much faster than column-by-column (outer j, inner i)?',
+              options: [
+                'C stores 2D arrays in row-major order, so row-by-row accesses have stride 1 and high spatial locality',
+                'Column-by-column execution skips the ALU completely',
+                'Row-by-row reduces the number of matrix elements by half',
+                'C stores 2D arrays in column-major order by default'
+              ],
+              answer: 0,
+              explanation: 'C lays out multi-dimensional arrays in row-major order; walking row-by-row accesses contiguous memory (stride 1), whereas column traversal jumps by an entire row each step.'
+            }
+          ]
+        },
+        {
+          id: 4,
+          shortTitle: 'Unit 4',
+          title: 'Performance Optimization',
+          subtitle: 'Profiling first, strlen/call overhead, local accumulators, loop unrolling, multiple accumulators, Amdahl\'s Law',
+          notesHtml: `
+            <h4>4.1 Measure First &amp; Eliminate Redundant Work</h4>
+            <p>Never guess bottlenecks: use profilers like <code>gprof</code> (per-function time/calls) and <code>perf</code> (hardware counters, IPC, cache/branch misses). Hoist loop-invariant calls like <code>strlen(s)</code> outside loops so you don't turn an <code>O(n)</code> scan into <code>O(n^2)</code>.</p>
+
+            <h4>4.2 Loop Unrolling &amp; Multiple Accumulators (Practice Final Q2)</h4>
+            <p>Using multiple independent accumulators breaks loop-carried dependency chains so superscalar CPUs can execute additions in parallel across execution units.</p>
+            <pre>int inner_prod(int *x, int *y, int len) {
+  int i, sum0 = 0, sum1 = 0, sum2 = 0, sum3 = 0;
+  for (i = 0; i &lt; len - 3; i += 4) {
+    sum0 += x[i]     * y[i];
+    sum1 += x[i + 1] * y[i + 1];
+    sum2 += x[i + 2] * y[i + 2];
+    sum3 += x[i + 3] * y[i + 3];
+  }
+  int sum = sum0 + sum1 + sum2 + sum3;
+  for (; i &lt; len; i++) {
+    sum += x[i] * y[i];
+  }
+  return sum;
+}</pre>
+
+            <h4>4.3 Amdahl's Law</h4>
+            <p>If a fraction <code>a</code> of execution time is sped up by a factor <code>k</code>, overall speedup is <code>1 / ((1 - a) + a / k)</code>, bounded above by <code>1 / (1 - a)</code>.</p>
+          `,
+          questions: [
+            {
+              topic: 'Why Optimize (Practice Final Q2a)',
+              prompt: 'According to CSCI 2021 optimization principles (and Practice Final Q2a), what is the best reason to optimize a function like inner_prod?',
+              options: [
+                'Profiling results show a significant fraction of program execution time is spent in inner_prod',
+                'The function appears in many lines of source code',
+                'The initial code has no manual loop unrolling',
+                'Machine learning libraries also have inner product functions'
+              ],
+              answer: 0,
+              explanation: 'Optimization should be guided by profiling measurements showing where execution time actually goes—not by counting call sites or guessing.'
+            },
+            {
+              topic: 'Multiple Accumulators Benefit',
+              prompt: 'Why does using 4 separate accumulators (sum0, sum1, sum2, sum3) with 4x loop unrolling often outperform unrolling into a single sum variable?',
+              options: [
+                'Separate accumulators remove data dependencies between iterations, enabling parallel execution on superscalar ALUs',
+                'Multiple accumulators reduce the total number of multiplications to zero',
+                'They eliminate the need for a cleanup loop when len is not divisible by 4',
+                'They automatically convert an O(n^2) algorithm into O(1)'
+              ],
+              answer: 0,
+              explanation: 'A single accumulator creates a serial dependency chain on every addition; separate accumulators are independent and can execute in parallel on out-of-order/superscalar hardware.'
+            },
+            {
+              topic: 'Loop Unrolling Cleanup',
+              prompt: 'In a loop unrolled by a factor of 4 using `for (i = 0; i < len - 3; i += 4)`, why is a trailing cleanup loop `for (; i < len; i++)` required?',
+              options: [
+                'To process the remaining 0 to 3 elements when len is not a multiple of 4',
+                'To reset the CPU clock frequency back to normal',
+                'To free heap memory allocated inside the unrolled loop',
+                'Because i += 4 skips index 0'
+              ],
+              answer: 0,
+              explanation: 'Stopping at i < len - 3 leaves at most 3 tail elements when len is not divisible by 4; the cleanup loop processes those remaining elements accurately.'
+            },
+            {
+              topic: 'Amdahl\'s Law Calculation',
+              prompt: 'Suppose 80% (a = 0.8) of a program\'s runtime can be sped up by a factor of 4x (k = 4). What is the overall speedup according to Amdahl\'s Law?',
+              options: ['2.5x', '4.0x', '3.2x', '5.0x'],
+              answer: 0,
+              explanation: 'Speedup = 1 / ((1 - a) + a/k) = 1 / (0.2 + 0.8/4) = 1 / (0.2 + 0.2) = 1 / 0.4 = 2.5x.'
+            },
+            {
+              topic: 'Amdahl\'s Law Ceiling',
+              prompt: 'In the same scenario where 80% (a = 0.8) of execution time is optimizable, what is the theoretical maximum speedup even with an infinitely fast optimization (k -> infinity)?',
+              options: ['5x', '8x', '4x', '10x'],
+              answer: 0,
+              explanation: 'As k -> infinity, a/k -> 0, so the maximum speedup is 1 / (1 - a) = 1 / (1 - 0.8) = 1 / 0.2 = 5x.'
+            },
+            {
+              topic: 'strlen in Loop Condition',
+              prompt: 'What performance pitfall occurs when calling strlen(s) inside a loop condition `for (int i = 0; i < strlen(s); i++)` on a string of length n?',
+              options: [
+                'strlen scans up to n characters on every iteration, turning an O(n) pass into O(n^2)',
+                'strlen mutates the string characters to uppercase',
+                'The compiler refuses to compile strlen inside for loops',
+                'It causes a linker error for duplicate symbols'
+              ],
+              answer: 0,
+              explanation: 'strlen is O(n) because it searches for the null terminator. Calling it n times in a loop condition makes the loop O(n^2) unless cached in a local variable beforehand.'
+            },
+            {
+              topic: 'Local Accumulator vs Pointer',
+              prompt: 'Why is accumulating into a local variable `int sum = 0` inside a loop and writing `*dest = sum` after the loop faster than accumulating directly into `*dest` every iteration?',
+              options: [
+                'It keeps the running sum in a CPU register and avoids repeated memory stores (and potential aliasing worries)',
+                'Local variables bypass the CPU ALU completely',
+                'Pointers cannot be dereferenced inside loops in C',
+                'It reduces the number of iterations by half'
+              ],
+              answer: 0,
+              explanation: 'Keeping sum in a local variable allows register allocation and avoids writing to memory on every iteration, especially when the compiler cannot prove *dest does not alias other pointers.'
+            },
+            {
+              topic: 'gprof Profiler',
+              prompt: 'Which tool is used with `-pg` to profile where time is spent across functions and inspect function call counts?',
+              options: ['gprof', 'ar', 'nm', 'ldd'],
+              answer: 0,
+              explanation: 'Compiling with -pg and running the program generates gmon.out, which gprof analyzes to report per-function execution time and call counts.'
+            },
+            {
+              topic: 'Macro Parentheses',
+              prompt: 'Why is `#define DOUBLE(x) ((x) * 2)` safer than `#define DOUBLE(x) x * 2`?',
+              code: 'int val = DOUBLE(1 + 2); // with x * 2 -> 1 + 2 * 2 = 5!',
+              options: [
+                'Parentheses around x and the whole expansion prevent operator precedence bugs during text substitution',
+                'Parentheses force the preprocessor to check variable types at runtime',
+                'Without parentheses, macros only work on floating-point numbers',
+                'Parentheses convert macros into inline assembly'
+              ],
+              answer: 0,
+              explanation: 'Preprocessor macros perform raw text substitution; wrapping arguments and expressions in parentheses prevents precedence surprises like 1 + 2 * 2 = 5.'
+            },
+            {
+              topic: 'Compiler Optimization Flags',
+              prompt: 'Which compiler flag enables aggressive optimizations beyond standard rules and may violate strict IEEE/standard compliance?',
+              options: ['-Ofast', '-O0', '-Og', '-Wall'],
+              answer: 0,
+              explanation: '-Ofast enables -O3 plus aggressive non-standard math/language optimizations that can alter floating-point or standard semantics; -Og optimizes while preserving debugging.'
+            }
+          ]
+        },
+        {
+          id: 5,
+          shortTitle: 'Unit 5',
+          title: 'Virtual Memory',
+          subtitle: 'Paging, VPN + offset translation, multi-level page tables, TLB, page faults vs segfaults, mmap & custom malloc',
+          notesHtml: `
+            <h4>5.1 Virtual Address Translation &amp; Page Tables</h4>
+            <p>Virtual addresses split into a <strong>Virtual Page Number (VPN)</strong> and a <strong>page offset</strong> (<code>offset bits = log2(page_size)</code>). Only the VPN translates to a <strong>Physical Frame Number (PFN)</strong>; the page offset passes through unchanged.</p>
+            <pre>Physical Address = [ PFN ] [ Page Offset ]</pre>
+            <p><strong>TLB (Translation Lookaside Buffer)</strong> caches recent VPN-to-PFN translations in fast hardware to avoid walking page tables on every memory reference.</p>
+
+            <h4>5.2 Page Fault vs. Segmentation Fault (Practice Final Q3)</h4>
+            <table>
+              <thead>
+                <tr><th>Event</th><th>Cause</th><th>Outcome</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>Page Fault</strong></td><td>Accessed page is valid in address space (e.g., on disk / swap) but not currently in a physical frame</td><td>OS traps into kernel, loads page from disk into a frame, updates PTE, and resumes instruction</td></tr>
+                <tr><td><strong>Segmentation Fault</strong></td><td>Accessed address is unmapped (invalid/unused) or violates page permissions (e.g., writing read-only)</td><td>OS terminates the offending process with SIGSEGV</td></tr>
+              </tbody>
+            </table>
+
+            <h4>5.3 mmap &amp; Custom Allocator (Header/Footer)</h4>
+            <p><code>mmap</code> maps anonymous memory or files into the address space. In a doubly linked free/used block allocator with 32B header and 8B footer (40B overhead), footers allow constant-time backward coalescing with adjacent lower blocks.</p>
+          `,
+          questions: [
+            {
+              topic: 'Address Translation (Practice Final Q3)',
+              prompt: 'A computer has 8-bit virtual addresses and 16-byte pages (4-bit VPN, 4-bit offset). If virtual page 0011 maps to physical frame 1000, what is the physical address for virtual address 00110101?',
+              options: ['10000101', '00110101', '10001111', '01011000'],
+              answer: 0,
+              explanation: 'The top 4 bits (VPN = 0011) translate to physical frame 1000, while the lower 4 offset bits (0101) remain unchanged, yielding 10000101.'
+            },
+            {
+              topic: 'Page Fault Detection (Practice Final Q3b)',
+              prompt: 'In Practice Final Q3, virtual page 0111 (Save.dat) is mapped in the address space with valid bit = 0 and marked "On Disk". Which operation causes a page fault?',
+              options: [
+                'Reading the value stored at address 01111010 (VPN 0111)',
+                'Modifying a variable at address 00110011 (valid in RAM)',
+                'Printing a value at address 11100101 (valid in RAM)',
+                'None of the above'
+              ],
+              answer: 0,
+              explanation: 'Address 01111010 has VPN 0111, which is part of the mapped program (Save.dat) but currently on disk rather than in a physical frame, triggering a page fault.'
+            },
+            {
+              topic: 'Segmentation Fault Detection (Practice Final Q3c)',
+              prompt: 'In Practice Final Q3, virtual pages 1001 and 1011 are unmapped/unused (valid = 0, N/A). Which operations cause a segmentation fault?',
+              options: [
+                'Modifying a variable at 10010011 and printing a value at 10110100',
+                'Reading address 11111010 (Stack 0, valid in frame 0011)',
+                'Reading address 00110011 (Data 0, valid in frame 1000)',
+                'None of the above'
+              ],
+              answer: 0,
+              explanation: 'Both 10010011 (VPN 1001) and 10110100 (VPN 1011) target unmapped virtual pages with no valid translation, resulting in segmentation faults.'
+            },
+            {
+              topic: 'TLB Purpose',
+              prompt: 'What does the Translation Lookaside Buffer (TLB) cache?',
+              options: [
+                'Recent virtual-to-physical page translations (VPN -> PFN mappings)',
+                'Disk sectors from magnetic hard drives only',
+                'Compiled C source files',
+                'Environment variables like PATH'
+              ],
+              answer: 0,
+              explanation: 'The TLB is a hardware cache of recent VPN-to-frame translations so the MMU can translate virtual addresses quickly without walking page tables in RAM.'
+            },
+            {
+              topic: 'Multi-Level Page Tables',
+              prompt: 'Why do modern 64-bit systems use multi-level (hierarchical) page tables instead of a single flat array for all virtual pages?',
+              options: [
+                'Address spaces are sparse, so unmapped regions do not need lower-level page table pages allocated',
+                'Multi-level tables eliminate the page offset bits',
+                'They make virtual memory larger than physical disk capacity',
+                'They remove the need for permissions like read/write/execute'
+              ],
+              answer: 0,
+              explanation: 'A flat page table for a large virtual address space would waste huge amounts of memory on empty gaps; a multi-level tree omits subtrees for unused address ranges.'
+            },
+            {
+              topic: 'Page Offset Bits',
+              prompt: 'If a system uses 4 KiB (4096-byte) pages, how many bits are used for the page offset within a virtual address?',
+              options: ['12 bits', '10 bits', '8 bits', '16 bits'],
+              answer: 0,
+              explanation: 'Since 4096 = 2^12 bytes, the page offset requires log2(4096) = 12 bits.'
+            },
+            {
+              topic: 'External vs Internal Fragmentation',
+              prompt: 'How does paging affect external fragmentation in physical memory?',
+              options: [
+                'It eliminates external fragmentation because any free physical frame can hold any virtual page',
+                'It doubles external fragmentation on every malloc call',
+                'It forces all pages of a process to be contiguous in RAM',
+                'It prevents any fragmentation of any kind'
+              ],
+              answer: 0,
+              explanation: 'Because every virtual page maps independently to any available physical frame, paging avoids external fragmentation (though the last partial page can have internal fragmentation).'
+            },
+            {
+              topic: 'Page Permissions',
+              prompt: 'If a program attempts to write to a page mapped with read-only permissions (r--), what happens?',
+              options: [
+                'A protection fault / segmentation fault occurs and terminates the process',
+                'The OS silently upgrades the page to read-write-execute',
+                'The write is buffered in the instruction cache and ignored',
+                'The CPU wraps the write around to address 0x0'
+              ],
+              answer: 0,
+              explanation: 'Enforcing page-level permissions protects read-only segments (such as .rodata or code); writing to a read-only page triggers a protection violation (segmentation fault).'
+            },
+            {
+              topic: 'mmap Anonymous Memory',
+              prompt: 'When calling `mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0)`, what does MAP_ANONYMOUS specify?',
+              options: [
+                'The mapping is not backed by an open file (file descriptor is ignored/-1) and is zero-initialized',
+                'Any process on the system can write to the memory and see changes',
+                'The memory is locked permanently into L1 cache',
+                'The pointer returned is guaranteed to be unaligned'
+              ],
+              answer: 0,
+              explanation: 'MAP_ANONYMOUS creates a file-less memory region (commonly used for heap/allocation backing), while MAP_PRIVATE keeps modifications private to the process.'
+            },
+            {
+              topic: 'Custom Allocator Footers',
+              prompt: 'In a heap allocator where blocks have both a header and a footer, why is a footer placed at the end of a block?',
+              options: [
+                'To allow coalescing (merging) with an adjacent lower-addressed free block in O(1) time',
+                'To store command-line arguments argc and argv',
+                'To encrypt user data stored inside the payload',
+                'To replace the program counter during function returns'
+              ],
+              answer: 0,
+              explanation: 'When freeing a block, inspecting the footer immediately preceding its header lets the allocator find the start of the previous block and coalesce adjacent free blocks quickly.'
+            }
+          ]
+        },
+        {
+          id: 6,
+          shortTitle: 'Unit 6',
+          title: 'Linking',
+          subtitle: 'cpp -> cc1 -> as -> ld, ELF sections, symbol resolution & relocation, strong/weak symbols, static vs dynamic, LD_PRELOAD',
+          notesHtml: `
+            <h4>6.1 Compilation Pipeline &amp; ELF Sections</h4>
+            <p>C source passes through preprocessing (<code>cpp</code>), compilation (<code>cc1</code>), assembly (<code>as</code>), and linking (<code>ld</code>).</p>
+            <table>
+              <thead>
+                <tr><th>ELF Section</th><th>What It Stores</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>.text</code></td><td>Compiled machine code instructions</td></tr>
+                <tr><td><code>.rodata</code></td><td>Read-only data such as string literals and const tables</td></tr>
+                <tr><td><code>.data</code></td><td>Initialized global/static variables (non-zero / explicit initializers)</td></tr>
+                <tr><td><code>.bss</code></td><td>Uninitialized (or zero-initialized) globals; occupies no file bytes</td></tr>
+                <tr><td><code>.symtab</code></td><td>Symbol table of defined and referenced global symbols</td></tr>
+              </tbody>
+            </table>
+
+            <h4>6.2 Linker Jobs, Symbol Rules &amp; Static vs. Dynamic (Practice Final Q4)</h4>
+            <ul>
+              <li><strong>Two jobs of the linker</strong>: (1) <strong>Symbol resolution</strong> (bind each symbol reference to a definition) and (2) <strong>Relocation</strong> (combine sections and fix up symbol addresses).</li>
+              <li>Under modern GCC (<code>-fno-common</code>), duplicate definitions of the same symbol cause a <strong>link error</strong> (even if one is an uninitialized global and the other is a function or initialized global).</li>
+              <li><strong>Static linking (<code>.a</code>)</strong> copies needed archive members into the executable; addresses are resolved at <strong>link time</strong> and binaries are larger.</li>
+              <li><strong>Dynamic linking (<code>.so</code>)</strong> resolves shared library symbols at <strong>load/run time</strong>, shares physical frames across processes, and enables <code>LD_PRELOAD</code> interpositioning.</li>
+            </ul>
+          `,
+          questions: [
+            {
+              topic: 'Static vs Dynamic Size (Practice Final Q4a)',
+              prompt: 'Comparing a statically linked executable and a dynamically linked executable built from the same C code, which is typically larger?',
+              options: [
+                'The statically linked executable (it copies needed library code directly into the binary)',
+                'The dynamically linked executable (it embeds the entire OS kernel)',
+                'They are always byte-for-byte identical in size',
+                'Neither can be produced by gcc'
+              ],
+              answer: 0,
+              explanation: 'Static linking copies required object code from archive libraries (.a) directly into the executable file, making it substantially larger than a dynamically linked binary.'
+            },
+            {
+              topic: 'Static Address Binding (Practice Final Q4a)',
+              prompt: 'In a statically linked program calling printf, when is the virtual address of printf\'s instructions determined?',
+              options: [
+                'When the code is linked (by the static linker)',
+                'When the code is preprocessed by cpp',
+                'When the code is assembled into a .o file',
+                'Never; printf has no address'
+              ],
+              answer: 0,
+              explanation: 'For a statically linked binary, the linker merges sections and assigns final addresses during linking.'
+            },
+            {
+              topic: 'Dynamic Address Binding (Practice Final Q4a)',
+              prompt: 'In a dynamically linked program calling printf, when is the virtual address of printf\'s instructions determined?',
+              options: [
+                'When the program is invoked and loaded into memory (at load/run time via dynamic linking)',
+                'When the .c file is preprocessed into .i',
+                'When gcc -c creates the .o file',
+                'Before writing any source code'
+              ],
+              answer: 0,
+              explanation: 'With dynamic linking, shared library code lives in shared objects (.so) and addresses are resolved when the program is loaded/run.'
+            },
+            {
+              topic: 'Duplicate Symbol Link Error (Practice Final Q4b)',
+              prompt: 'One file defines an uninitialized global `int zip_code;` and another file defines a function `int zip_code() { return 0; }`. Under modern gcc, when does the error occur and can an executable be built?',
+              options: [
+                'At link time (multiple definition error), and no executable is built',
+                'At compile time of the first .c file only, while still building a.out',
+                'At runtime after main() prints its first line',
+                'During preprocessing before #include expansion'
+              ],
+              answer: 0,
+              explanation: 'Modern GCC defaults to -fno-common, so conflicting definitions of zip_code fail during linking and no executable is produced.'
+            },
+            {
+              topic: 'Linker Two Jobs',
+              prompt: 'What are the two main tasks performed by a linker?',
+              options: [
+                'Symbol resolution and relocation',
+                'Lexical analysis and syntax tree parsing',
+                'Page replacement and TLB flushing',
+                'Branch prediction and register renaming'
+              ],
+              answer: 0,
+              explanation: 'The linker resolves symbol references to definitions across object files and relocates sections while patching address references.'
+            },
+            {
+              topic: 'ELF .bss vs .data',
+              prompt: 'Which ELF section holds uninitialized global variables without taking up space for stored bytes in the object file on disk?',
+              options: ['.bss', '.data', '.rodata', '.text'],
+              answer: 0,
+              explanation: '.bss represents uninitialized (zero-initialized at load time) global data and does not need explicit byte values stored in the file.'
+            },
+            {
+              topic: 'String Literals Section',
+              prompt: 'Where are string literals (such as "Hello, CSCI 2021") typically placed in an ELF binary?',
+              options: ['.rodata', '.bss', 'Stack frame of main', 'Dynamic linker cache'],
+              answer: 0,
+              explanation: 'String literals are read-only constant data and are placed in the .rodata section.'
+            },
+            {
+              topic: 'Compiler & Linker Flags',
+              prompt: 'When compiling and linking against a library in a custom directory using gcc, what do `-I`, `-L`, and `-l` specify respectively?',
+              options: [
+                '-I: header search directory; -L: library search directory; -l: library name to link',
+                '-I: output filename; -L: optimization level; -l: debug symbols',
+                '-I: static archive only; -L: runtime LD_PRELOAD; -l: assembly output',
+                '-I: ignore warnings; -L: link math only; -l: list sections'
+              ],
+              answer: 0,
+              explanation: '-I adds a header include path, -L adds a library directory for the linker, and -l<name> links lib<name>.so or lib<name>.a.'
+            },
+            {
+              topic: 'LD_PRELOAD Interpositioning',
+              prompt: 'Which mechanism allows interposing on a dynamically linked library function (like malloc) without recompiling the target executable?',
+              options: [
+                'Setting LD_PRELOAD to a shared library (-fpic -shared) and using dlsym(RTLD_NEXT, ...)',
+                'Editing the .bss section with a hex editor after compilation',
+                'Passing -O0 to the CPU',
+                'Using static archives (.a) exclusively'
+              ],
+              answer: 0,
+              explanation: 'LD_PRELOAD instructs the dynamic loader to load a specified shared library first, allowing custom symbols to intercept calls and invoke the underlying symbol via dlsym(RTLD_NEXT, ...).'
+            },
+            {
+              topic: 'Program Entry Point',
+              prompt: 'After the OS loader maps segments into virtual memory, execution initially transfers to which symbol before calling main()?',
+              options: ['_start (C runtime startup code)', 'malloc()', 'printf()', 'exit()'],
+              answer: 0,
+              explanation: 'The ELF entry point is typically _start, which initializes runtime state and passes argc/argv before invoking main().'
+            }
+          ]
+        },
+        {
+          id: 7,
+          shortTitle: 'Unit 7',
+          title: 'Storage Technologies',
+          subtitle: 'Volatile vs non-volatile, SRAM vs DRAM, DDR & CAS latency, HDDs, SSD flash blocks/pages/FTL & I/O (MMIO, DMA, interrupts)',
+          notesHtml: `
+            <h4>7.1 SRAM vs. DRAM</h4>
+            <table>
+              <thead>
+                <tr><th>Feature</th><th>SRAM</th><th>DRAM</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Cell Structure</td><td>~6 transistors per bit (latch/flip-flop style)</td><td>1 transistor + 1 capacitor per bit</td></tr>
+                <tr><td>Speed &amp; Cost</td><td>Faster (~10x), more expensive, lower density</td><td>Slower, cheaper per bit, higher density</td></tr>
+                <tr><td>Refresh Needed?</td><td>No (while powered)</td><td>Yes (~every 50 ms) because charge leaks</td></tr>
+                <tr><td>Typical Role</td><td>CPU registers, L1/L2/L3 caches</td><td>Main system memory (RAM)</td></tr>
+              </tbody>
+            </table>
+
+            <h4>7.2 Non-Volatile Storage: HDD vs. SSD</h4>
+            <ul>
+              <li><strong>HDD</strong>: mechanical seek + rotational latency + transfer; much faster for sequential access than random access.</li>
+              <li><strong>SSD (Flash)</strong>: reads/writes in <strong>pages</strong> (e.g., 4 KB) but must erase in larger <strong>blocks</strong> (e.g., 256 KB) before overwriting in place. The <strong>Flash Translation Layer (FTL)</strong> manages wear leveling and logical-to-physical block remapping.</li>
+            </ul>
+
+            <h4>7.3 Device I/O: MMIO, DMA &amp; Interrupts</h4>
+            <p><strong>Memory-mapped I/O</strong> maps device registers into address space; <strong>DMA (Direct Memory Access)</strong> transfers data between devices and RAM without tying up the CPU for every byte; <strong>interrupts</strong> signal completion asynchronously.</p>
+          `,
+          questions: [
+            {
+              topic: 'SRAM vs DRAM Refresh',
+              prompt: 'Why does DRAM require periodic refresh cycles whereas SRAM does not (assuming power remains on)?',
+              options: [
+                'DRAM stores bits as electric charge in a capacitor that leaks over time',
+                'SRAM uses magnetic platters that spin down',
+                'DRAM is a non-volatile flash memory',
+                'SRAM has no transistors'
+              ],
+              answer: 0,
+              explanation: 'Each DRAM bit relies on a tiny capacitor whose charge leaks away, requiring periodic refresh; SRAM uses cross-coupled transistors that hold state while powered.'
+            },
+            {
+              topic: 'Where SRAM and DRAM Are Used',
+              prompt: 'In a typical computer system, where is SRAM primarily used and where is DRAM primarily used?',
+              options: [
+                'SRAM for CPU caches/registers; DRAM for main system memory (RAM)',
+                'SRAM for hard disk platters; DRAM for CPU registers',
+                'SRAM for optical discs; DRAM for power supplies',
+                'Both are exclusively used on magnetic tape'
+              ],
+              answer: 0,
+              explanation: 'Fast, low-capacity SRAM is used for caches and registers, while higher-density, lower-cost DRAM forms main memory.'
+            },
+            {
+              topic: 'SSD Erase vs Page Size',
+              prompt: 'How do read/write units compare to erase units in NAND flash SSDs?',
+              options: [
+                'SSDs read/write in smaller pages (e.g., 4 KB) but must erase in larger blocks (e.g., hundreds of KB)',
+                'SSDs erase single bits independently without affecting neighboring data',
+                'SSDs read/write in 256 KB blocks and erase in 1-byte increments',
+                'SSDs never need erasing before overwriting data'
+              ],
+              answer: 0,
+              explanation: 'Flash memory reads and writes at the page granularity but can only erase at the larger block granularity before re-programming.'
+            },
+            {
+              topic: 'Flash Translation Layer (FTL)',
+              prompt: 'What is a key role of the Flash Translation Layer (FTL) inside an SSD?',
+              options: [
+                'Mapping logical sectors to physical flash pages and performing wear leveling / garbage collection',
+                'Compiling C code into x86-64 machine instructions',
+                'Scheduling OS threads across CPU cores',
+                'Converting AC wall power into DC voltages'
+              ],
+              answer: 0,
+              explanation: 'Because flash blocks wear out after limited erase cycles and cannot be overwritten in place, the FTL remaps writes and spreads wear across blocks.'
+            },
+            {
+              topic: 'HDD Access Time Components',
+              prompt: 'Which three components make up mechanical hard disk drive (HDD) access time?',
+              options: [
+                'Seek time, rotational latency, and transfer time',
+                'TLB hit time, page fault penalty, and cache line size',
+                'CAS latency, row precharge, and refresh interval',
+                'Compile time, link time, and load time'
+              ],
+              answer: 0,
+              explanation: 'An HDD must position the read/write head over the track (seek), wait for the target sector to rotate under the head (rotational latency), and transfer the bytes.'
+            },
+            {
+              topic: 'Direct Memory Access (DMA)',
+              prompt: 'What is the main advantage of Direct Memory Access (DMA) for transferring bulk data between an I/O device and RAM?',
+              options: [
+                'The DMA controller transfers data directly with RAM, freeing the CPU from copying every word',
+                'DMA increases the physical capacity of SRAM to terabytes',
+                'DMA eliminates the need for any device drivers or interrupts',
+                'DMA makes hard disk seek time equal to 0 nanoseconds'
+              ],
+              answer: 0,
+              explanation: 'DMA lets a device controller move blocks of data to/from memory directly without requiring the CPU to execute load/store instructions for each byte.'
+            },
+            {
+              topic: 'Interrupts vs Polling',
+              prompt: 'How does an interrupt improve efficiency compared to busy-waiting (polling) on a slow I/O device?',
+              options: [
+                'The CPU can perform other work and only handles the I/O event when the device signals completion',
+                'Interrupts overclock the CPU past thermal limits safely',
+                'Interrupts bypass virtual memory translation',
+                'Interrupts double the number of physical cores'
+              ],
+              answer: 0,
+              explanation: 'Instead of wasting CPU cycles repeatedly checking device status registers, interrupts notify the CPU asynchronously when an event needs attention.'
+            },
+            {
+              topic: 'CAS Latency Meaning',
+              prompt: 'Why is a higher CAS latency number (in clock cycles) on a newer DDR memory module not automatically slower than a lower number on older memory?',
+              options: [
+                'CAS latency is measured in clock cycles, so a faster memory clock can yield equal or lower real time (nanoseconds)',
+                'CAS latency measures gigabytes of storage capacity',
+                'Higher CAS latency means zero wait states',
+                'CAS latency only applies to magnetic tape'
+              ],
+              answer: 0,
+              explanation: 'Time in nanoseconds equals cycles divided by clock frequency (or multiplied by clock period), so a faster clock can keep actual latency comparable even with more cycles.'
+            },
+            {
+              topic: 'Volatile vs Non-Volatile',
+              prompt: 'Which group consists entirely of non-volatile storage technologies?',
+              options: [
+                'SSD (NAND flash), HDD (magnetic disk), and magnetic tape',
+                'SRAM, DRAM, and CPU registers',
+                'L1 cache, L2 cache, and TLB',
+                'Pipeline registers and condition code flags'
+              ],
+              answer: 0,
+              explanation: 'SSDs, HDDs, and magnetic tape retain data when power is removed, whereas SRAM, DRAM, and registers are volatile.'
+            },
+            {
+              topic: 'Memory-Mapped I/O',
+              prompt: 'What is memory-mapped I/O?',
+              options: [
+                'Assigning physical address ranges to device control/status registers so load and store instructions interact with hardware',
+                'Mapping a file into virtual memory using mmap()',
+                'Storing page tables inside the L1 instruction cache',
+                'Compressing executable binaries with gzip'
+              ],
+              answer: 0,
+              explanation: 'With memory-mapped I/O, specific addresses correspond to hardware device registers, allowing standard memory read/write operations to control or query devices.'
+            }
+          ]
+        }
+      ];
+
+      // Default persisted state
+      function createDefaultState() {
+        return {
+          xp: 0,
+          streak: 1,
+          hearts: MAX_HEARTS,
+          examMode: false,
+          unlockedUnits: [1],
+          completedUnits: [],
+          bestScores: {}, // unitId -> { correct: number, total: number }
+          mistakes: [] // { id, unitId, unitTitle, topic, prompt, chosenText, correctText, explanation, timestamp }
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          const def = createDefaultState();
+          return {
+            xp: typeof parsed.xp === 'number' ? parsed.xp : def.xp,
+            streak: typeof parsed.streak === 'number' && parsed.streak >= 1 ? parsed.streak : def.streak,
+            hearts: typeof parsed.hearts === 'number' ? Math.max(0, Math.min(MAX_HEARTS, parsed.hearts)) : def.hearts,
+            examMode: Boolean(parsed.examMode),
+            unlockedUnits: Array.isArray(parsed.unlockedUnits) && parsed.unlockedUnits.length > 0 ? parsed.unlockedUnits : [1],
+            completedUnits: Array.isArray(parsed.completedUnits) ? parsed.completedUnits : [],
+            bestScores: parsed.bestScores && typeof parsed.bestScores === 'object' ? parsed.bestScores : {},
+            mistakes: Array.isArray(parsed.mistakes) ? parsed.mistakes : []
+          };
+        } catch (err) {
+          return createDefaultState();
+        }
+      }
+
+      let state = loadState();
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          showNotice('Could not save progress to localStorage.', 'error');
+        }
+      }
+
+      // Active modal & quiz session state
+      let activeUnitId = null;
+      let activeTab = 'notes'; // 'notes' | 'quiz'
+      let quizIndex = 0;
+      let quizSelectedOption = null;
+      let quizSubmittedCurrent = false;
+      let quizCorrectCount = 0;
+      let quizAnsweredCount = 0;
+
+      // DOM References
+      const hudStreak = document.getElementById('hud-streak');
+      const hudXp = document.getElementById('hud-xp');
+      const hudHearts = document.getElementById('hud-hearts');
+      const hudMistakesCount = document.getElementById('hud-mistakes-count');
+      const toggleExamModeBtn = document.getElementById('toggle-exam-mode-btn');
+      const examModeLabel = document.getElementById('exam-mode-label');
+      const masteryPercent = document.getElementById('mastery-percent');
+      const masteryBar = document.getElementById('mastery-bar');
+      const completedUnitsCount = document.getElementById('completed-units-count');
+      const resetProgressBtn = document.getElementById('reset-progress-btn');
+      const globalNotice = document.getElementById('global-notice');
+      const skillTreeContainer = document.getElementById('skill-tree-container');
+      const videoHubGrid = document.getElementById('video-hub-grid');
+
+      // Unit Modal DOM
+      const unitModal = document.getElementById('unit-modal');
+      const modalUnitBadge = document.getElementById('modal-unit-badge');
+      const modalUnitSubtitle = document.getElementById('modal-unit-subtitle');
+      const modalUnitTitle = document.getElementById('modal-unit-title');
+      const modalBestScore = document.getElementById('modal-best-score');
+      const closeUnitModalBtn = document.getElementById('close-unit-modal-btn');
+      const tabNotesBtn = document.getElementById('tab-notes-btn');
+      const tabQuizBtn = document.getElementById('tab-quiz-btn');
+      const unitNotesView = document.getElementById('unit-notes-view');
+      const unitNotesContent = document.getElementById('unit-notes-content');
+      const startUnitQuizBtn = document.getElementById('start-unit-quiz-btn');
+      const unitQuizView = document.getElementById('unit-quiz-view');
+
+      // Quiz View DOM
+      const quizQCounter = document.getElementById('quiz-q-counter');
+      const quizScoreTracker = document.getElementById('quiz-score-tracker');
+      const quizProgressBar = document.getElementById('quiz-progress-bar');
+      const quizHeartsDisplay = document.getElementById('quiz-hearts-display');
+      const outOfHeartsBanner = document.getElementById('out-of-hearts-banner');
+      const refillHeartsBtn = document.getElementById('refill-hearts-btn');
+      const quizQuestionBox = document.getElementById('quiz-question-box');
+      const quizTopicPill = document.getElementById('quiz-topic-pill');
+      const quizQuestionPrompt = document.getElementById('quiz-question-prompt');
+      const quizQuestionCode = document.getElementById('quiz-question-code');
+      const quizOptionsList = document.getElementById('quiz-options-list');
+      const quizBackToNotesBtn = document.getElementById('quiz-back-to-notes-btn');
+      const submitAnswerBtn = document.getElementById('submit-answer-btn');
+      const nextQuestionBtn = document.getElementById('next-question-btn');
+      const nextQuestionLabel = document.getElementById('next-question-label');
+      const quizFeedbackBanner = document.getElementById('quiz-feedback-banner');
+      const quizSummaryBox = document.getElementById('quiz-summary-box');
+      const quizSummaryStats = document.getElementById('quiz-summary-stats');
+      const quizSummaryUnlockMsg = document.getElementById('quiz-summary-unlock-msg');
+      const retakeQuizBtn = document.getElementById('retake-quiz-btn');
+      const finishQuizCloseBtn = document.getElementById('finish-quiz-close-btn');
+
+      // Mistakes Modal DOM
+      const openMistakesBtn = document.getElementById('open-mistakes-btn');
+      const mistakesModal = document.getElementById('mistakes-modal');
+      const closeMistakesModalBtn = document.getElementById('close-mistakes-modal-btn');
+      const doneMistakesBtn = document.getElementById('done-mistakes-btn');
+      const clearMistakesBtn = document.getElementById('clear-mistakes-btn');
+      const mistakesListContainer = document.getElementById('mistakes-list-container');
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showNotice(message, type) {
+        if (!globalNotice) return;
+        globalNotice.classList.remove('hidden', 'bg-sky-50', 'border-sky-300', 'text-sky-900', 'bg-rose-50', 'border-rose-300', 'text-rose-900', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+        if (type === 'error') {
+          globalNotice.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-900');
+        } else if (type === 'success') {
+          globalNotice.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+        } else {
+          globalNotice.classList.add('bg-sky-50', 'border-sky-300', 'text-sky-900');
+        }
+        globalNotice.innerHTML = `<span>${escapeHtml(message)}</span><button type="button" class="text-xs font-extrabold underline cursor-pointer" id="dismiss-notice-btn">Dismiss</button>`;
+        const dismissBtn = document.getElementById('dismiss-notice-btn');
+        if (dismissBtn) {
+          dismissBtn.addEventListener('click', () => {
+            globalNotice.classList.add('hidden');
+          });
+        }
+      }
+
+      function isUnitUnlocked(unitId) {
+        return state.examMode || state.unlockedUnits.includes(unitId);
+      }
+
+      function isUnitCompleted(unitId) {
+        return state.completedUnits.includes(unitId);
+      }
+
+      function renderHud() {
+        hudStreak.textContent = String(state.streak);
+        hudXp.textContent = String(state.xp);
+        hudHearts.textContent = String(state.hearts);
+        hudMistakesCount.textContent = String(state.mistakes.length);
+        quizHeartsDisplay.textContent = String(state.hearts);
+
+        if (state.examMode) {
+          examModeLabel.textContent = 'Unlock All: ON';
+          toggleExamModeBtn.className = 'px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold border-2 transition cursor-pointer flex items-center gap-1.5 bg-sky-600 border-sky-700 text-white';
+        } else {
+          examModeLabel.textContent = 'Unlock All: OFF';
+          toggleExamModeBtn.className = 'px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold border-2 transition cursor-pointer flex items-center gap-1.5 bg-sky-50 border-sky-300 text-sky-800 hover:bg-sky-100';
+        }
+
+        const totalUnits = COURSE_UNITS.length;
+        const doneCount = state.completedUnits.length;
+        const pct = Math.round((doneCount / totalUnits) * 100);
+        completedUnitsCount.textContent = String(doneCount);
+        masteryPercent.textContent = `${pct}%`;
+        masteryBar.style.width = `${pct}%`;
+      }
+
+      function getStatusIconSvg(status) {
+        if (status === 'completed') {
+          return `<svg class="w-8 h-8 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>`;
+        }
+        if (status === 'unlocked') {
+          return `<svg class="w-8 h-8 text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>`;
+        }
+        return `<svg class="w-7 h-7 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>`;
+      }
+
+      function renderSkillTree() {
+        skillTreeContainer.innerHTML = '';
+
+        // Winding horizontal offsets for Duolingo-style path on desktop
+        const offsets = ['sm:-translate-x-20', 'sm:translate-x-0', 'sm:translate-x-20', 'sm:translate-x-0', 'sm:-translate-x-20', 'sm:translate-x-0', 'sm:translate-x-20'];
+
+        COURSE_UNITS.forEach((unit, idx) => {
+          const unlocked = isUnitUnlocked(unit.id);
+          const completed = isUnitCompleted(unit.id);
+          const status = completed ? 'completed' : (unlocked ? 'unlocked' : 'locked');
+          const best = state.bestScores[unit.id];
+
+          const row = document.createElement('div');
+          row.className = `w-full flex flex-col items-center ${offsets[idx % offsets.length]}`;
+
+          const card = document.createElement('div');
+          card.className = 'flex items-center gap-4 bg-sky-50/70 hover:bg-sky-50 border-2 border-sky-200/90 rounded-3xl p-4 max-w-md w-full transition';
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('aria-label', `${unit.shortTitle}: ${unit.title} (${status})`);
+
+          if (status === 'completed') {
+            btn.className = 'w-20 h-20 rounded-full bg-emerald-500 node-3d-complete flex items-center justify-center shrink-0 cursor-pointer';
+          } else if (status === 'unlocked') {
+            btn.className = 'w-20 h-20 rounded-full bg-sky-600 node-3d-active flex items-center justify-center shrink-0 cursor-pointer';
+          } else {
+            btn.className = 'w-20 h-20 rounded-full bg-slate-200 border-2 border-slate-300 node-3d-locked flex items-center justify-center shrink-0 cursor-not-allowed opacity-85';
+          }
+          btn.innerHTML = getStatusIconSvg(status);
+
+          btn.addEventListener('click', () => {
+            if (!unlocked) {
+              showNotice(`${unit.shortTitle} is locked. Complete the previous unit or toggle "Unlock All" in the header.`, 'info');
+              return;
+            }
+            openUnitModal(unit.id, 'notes');
+          });
+
+          const info = document.createElement('div');
+          info.className = 'min-w-0 flex-1';
+
+          const topRow = document.createElement('div');
+          topRow.className = 'flex items-center justify-between gap-2';
+
+          const badgeText = document.createElement('span');
+          badgeText.className = `text-xs font-extrabold uppercase tracking-wider ${
+            status === 'completed' ? 'text-emerald-700' : (status === 'unlocked' ? 'text-sky-700' : 'text-slate-500')
+          }`;
+          badgeText.textContent = `${unit.shortTitle} • ${status.toUpperCase()}`;
+
+          const scoreSpan = document.createElement('span');
+          scoreSpan.className = 'text-xs font-bold text-slate-600';
+          scoreSpan.textContent = best ? `Best: ${best.correct}/${best.total}` : '10 MCQs';
+
+          topRow.appendChild(badgeText);
+          topRow.appendChild(scoreSpan);
+
+          const titleEl = document.createElement('button');
+          titleEl.type = 'button';
+          titleEl.className = `block text-left text-base font-extrabold truncate mt-0.5 ${
+            unlocked ? 'text-sky-950 hover:text-sky-700 cursor-pointer' : 'text-slate-500 cursor-not-allowed'
+          }`;
+          titleEl.textContent = unit.title;
+          titleEl.addEventListener('click', () => {
+            if (!unlocked) {
+              showNotice(`${unit.shortTitle} is locked. Complete the prior module or enable "Unlock All".`, 'info');
+              return;
+            }
+            openUnitModal(unit.id, 'notes');
+          });
+
+          const subEl = document.createElement('p');
+          subEl.className = 'text-xs text-slate-500 line-clamp-2 mt-0.5';
+          subEl.textContent = unit.subtitle;
+
+          info.appendChild(topRow);
+          info.appendChild(titleEl);
+          info.appendChild(subEl);
+
+          card.appendChild(btn);
+          card.appendChild(info);
+          row.appendChild(card);
+
+          // Connector line between nodes
+          if (idx < COURSE_UNITS.length - 1) {
+            const connector = document.createElement('div');
+            connector.className = `w-1.5 h-7 rounded-full mt-2 ${completed ? 'bg-emerald-400' : 'bg-sky-200'}`;
+            row.appendChild(connector);
+          }
+
+          skillTreeContainer.appendChild(row);
+        });
+      }
+
+      function renderVideoHub() {
+        videoHubGrid.innerHTML = '';
+        CURATED_VIDEOS.forEach((vid) => {
+          const card = document.createElement('div');
+          card.className = 'rounded-2xl border-2 border-sky-100 hover:border-sky-300 bg-sky-50/40 p-4 flex flex-col justify-between gap-4 transition';
+
+          const top = document.createElement('div');
+          top.className = 'space-y-1.5';
+
+          const pill = document.createElement('span');
+          pill.className = 'inline-block px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-sky-100 text-sky-800';
+          pill.textContent = `Unit ${vid.unitId} • ${vid.topic}`;
+
+          const title = document.createElement('h4');
+          title.className = 'text-sm font-extrabold text-sky-950 leading-snug';
+          title.textContent = vid.title;
+
+          const channel = document.createElement('p');
+          channel.className = 'text-xs text-slate-500 font-medium';
+          channel.textContent = vid.channel;
+
+          top.appendChild(pill);
+          top.appendChild(title);
+          top.appendChild(channel);
+
+          const link = document.createElement('a');
+          link.href = vid.url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.className = 'btn-3d-sky px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 w-full';
+          link.innerHTML = `
+            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3" /></svg>
+            <span>Watch Topic Video</span>
+          `;
+
+          card.appendChild(top);
+          card.appendChild(link);
+          videoHubGrid.appendChild(card);
+        });
+      }
+
+      function switchModalTab(tabName) {
+        activeTab = tabName;
+        if (tabName === 'notes') {
+          unitNotesView.classList.remove('hidden');
+          unitQuizView.classList.add('hidden');
+          tabNotesBtn.className = 'px-4 py-2.5 rounded-t-2xl text-sm font-extrabold border-b-4 border-sky-600 text-sky-800 bg-sky-50/70 flex items-center gap-2 cursor-pointer';
+          tabQuizBtn.className = 'px-4 py-2.5 rounded-t-2xl text-sm font-extrabold border-b-4 border-transparent text-slate-500 hover:text-sky-800 flex items-center gap-2 cursor-pointer';
+        } else {
+          unitNotesView.classList.add('hidden');
+          unitQuizView.classList.remove('hidden');
+          tabQuizBtn.className = 'px-4 py-2.5 rounded-t-2xl text-sm font-extrabold border-b-4 border-sky-600 text-sky-800 bg-sky-50/70 flex items-center gap-2 cursor-pointer';
+          tabNotesBtn.className = 'px-4 py-2.5 rounded-t-2xl text-sm font-extrabold border-b-4 border-transparent text-slate-500 hover:text-sky-800 flex items-center gap-2 cursor-pointer';
+          renderQuizQuestion();
+        }
+      }
+
+      function startQuizSession(unitId) {
+        activeUnitId = unitId;
+        quizIndex = 0;
+        quizSelectedOption = null;
+        quizSubmittedCurrent = false;
+        quizCorrectCount = 0;
+        quizAnsweredCount = 0;
+        quizSummaryBox.classList.add('hidden');
+        quizQuestionBox.classList.remove('hidden');
+        switchModalTab('quiz');
+      }
+
+      function openUnitModal(unitId, initialTab) {
+        const unit = COURSE_UNITS.find((u) => u.id === unitId);
+        if (!unit) return;
+        activeUnitId = unit.id;
+
+        modalUnitBadge.textContent = String(unit.id);
+        modalUnitSubtitle.textContent = `${unit.shortTitle} • ${unit.questions.length} Multiple-Choice Questions`;
+        modalUnitTitle.textContent = unit.title;
+        unitNotesContent.innerHTML = unit.notesHtml;
+
+        const best = state.bestScores[unit.id];
+        modalBestScore.textContent = best ? `Best Quiz Score: ${best.correct}/${best.total}` : 'Not attempted yet';
+
+        if (initialTab === 'quiz') {
+          startQuizSession(unit.id);
+        } else {
+          switchModalTab('notes');
+        }
+
+        unitModal.classList.remove('hidden');
+      }
+
+      function closeUnitModal() {
+        unitModal.classList.add('hidden');
+      }
+
+      function renderQuizQuestion() {
+        const unit = COURSE_UNITS.find((u) => u.id === activeUnitId);
+        if (!unit) return;
+
+        const totalQ = unit.questions.length;
+        quizHeartsDisplay.textContent = String(state.hearts);
+        quizScoreTracker.textContent = `Score: ${quizCorrectCount} / ${quizAnsweredCount}`;
+
+        if (quizIndex >= totalQ) {
+          showQuizSummary(unit);
+          return;
+        }
+
+        quizSummaryBox.classList.add('hidden');
+        quizQuestionBox.classList.remove('hidden');
+
+        const q = unit.questions[quizIndex];
+        quizQCounter.textContent = `Question ${quizIndex + 1} of ${totalQ}`;
+        quizProgressBar.style.width = `${Math.round(((quizIndex + 1) / totalQ) * 100)}%`;
+        quizTopicPill.textContent = q.topic;
+        quizQuestionPrompt.textContent = q.prompt;
+
+        if (q.code) {
+          quizQuestionCode.textContent = q.code;
+          quizQuestionCode.classList.remove('hidden');
+        } else {
+          quizQuestionCode.textContent = '';
+          quizQuestionCode.classList.add('hidden');
+        }
+
+        quizSelectedOption = null;
+        quizSubmittedCurrent = false;
+        quizFeedbackBanner.classList.add('hidden');
+        quizFeedbackBanner.innerHTML = '';
+        submitAnswerBtn.classList.remove('hidden');
+        submitAnswerBtn.disabled = state.hearts <= 0;
+        nextQuestionBtn.classList.add('hidden');
+
+        if (state.hearts <= 0) {
+          outOfHeartsBanner.classList.remove('hidden');
+        } else {
+          outOfHeartsBanner.classList.add('hidden');
+        }
+
+        quizOptionsList.innerHTML = '';
+        q.options.forEach((optText, idx) => {
+          const optBtn = document.createElement('button');
+          optBtn.type = 'button';
+          optBtn.dataset.optionIndex = String(idx);
+          optBtn.className = 'w-full text-left px-4 py-3.5 rounded-2xl border-2 border-slate-200 hover:border-sky-400 bg-white text-slate-800 font-semibold text-sm flex items-center gap-3 transition cursor-pointer';
+
+          const letterBadge = document.createElement('span');
+          letterBadge.className = 'w-7 h-7 rounded-xl bg-sky-100 text-sky-800 font-extrabold text-xs flex items-center justify-center shrink-0';
+          letterBadge.textContent = String.fromCharCode(65 + idx);
+
+          const textSpan = document.createElement('span');
+          textSpan.className = 'flex-1 leading-snug';
+          textSpan.textContent = optText;
+
+          optBtn.appendChild(letterBadge);
+          optBtn.appendChild(textSpan);
+
+          optBtn.addEventListener('click', () => {
+            if (quizSubmittedCurrent || state.hearts <= 0) return;
+            quizSelectedOption = idx;
+
+            const allBtns = quizOptionsList.querySelectorAll('button[data-option-index]');
+            allBtns.forEach((b) => {
+              const bIdx = parseInt(b.getAttribute('data-option-index'), 10);
+              const badge = b.querySelector('span');
+              if (bIdx === idx) {
+                b.className = 'w-full text-left px-4 py-3.5 rounded-2xl border-2 border-sky-600 bg-sky-50 text-sky-950 font-bold text-sm flex items-center gap-3 transition cursor-pointer';
+                if (badge) badge.className = 'w-7 h-7 rounded-xl bg-sky-600 text-white font-extrabold text-xs flex items-center justify-center shrink-0';
+              } else {
+                b.className = 'w-full text-left px-4 py-3.5 rounded-2xl border-2 border-slate-200 hover:border-sky-400 bg-white text-slate-800 font-semibold text-sm flex items-center gap-3 transition cursor-pointer';
+                if (badge) badge.className = 'w-7 h-7 rounded-xl bg-sky-100 text-sky-800 font-extrabold text-xs flex items-center justify-center shrink-0';
+              }
+            });
+          });
+
+          quizOptionsList.appendChild(optBtn);
+        });
+      }
+
+      function handleSubmitAnswer() {
+        if (quizSubmittedCurrent) return;
+        if (state.hearts <= 0) {
+          outOfHeartsBanner.classList.remove('hidden');
+          return;
+        }
+        if (quizSelectedOption === null) {
+          quizFeedbackBanner.className = 'mt-3 rounded-2xl bg-sky-50 border-2 border-sky-300 text-sky-900 p-4 text-sm font-semibold';
+          quizFeedbackBanner.textContent = 'Select an answer choice first, then click Submit Answer.';
+          quizFeedbackBanner.classList.remove('hidden');
+          return;
+        }
+
+        const unit = COURSE_UNITS.find((u) => u.id === activeUnitId);
+        if (!unit) return;
+        const q = unit.questions[quizIndex];
+
+        // Evaluate using integer parsing as required
+        const parsedChoice = parseInt(String(quizSelectedOption), 10);
+        const parsedCorrect = parseInt(String(q.answer), 10);
+        const isCorrect = !Number.isNaN(parsedChoice) && parsedChoice === parsedCorrect;
+
+        quizSubmittedCurrent = true;
+        quizAnsweredCount += 1;
+        submitAnswerBtn.classList.add('hidden');
+        nextQuestionBtn.classList.remove('hidden');
+        nextQuestionLabel.textContent = (quizIndex + 1 >= unit.questions.length) ? 'View Summary' : 'Next Question';
+
+        // Highlight options
+        const allBtns = quizOptionsList.querySelectorAll('button[data-option-index]');
+        allBtns.forEach((b) => {
+          b.disabled = true;
+          const bIdx = parseInt(b.getAttribute('data-option-index'), 10);
+          if (bIdx === parsedCorrect) {
+            b.className = 'w-full text-left px-4 py-3.5 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-950 font-bold text-sm flex items-center gap-3';
+          } else if (bIdx === parsedChoice && !isCorrect) {
+            b.className = 'w-full text-left px-4 py-3.5 rounded-2xl border-2 border-rose-400 bg-rose-50 text-rose-950 font-bold text-sm flex items-center gap-3';
+          }
+        });
+
+        if (isCorrect) {
+          quizCorrectCount += 1;
+          state.xp += XP_PER_CORRECT;
+          saveState();
+          renderHud();
+
+          quizFeedbackBanner.className = 'mt-3 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-emerald-900 p-4 space-y-1.5';
+          quizFeedbackBanner.innerHTML = `
+            <div class="font-extrabold text-sm flex items-center gap-2 text-emerald-800">
+              <svg class="w-5 h-5 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+              <span>Correct! +${XP_PER_CORRECT} XP</span>
+            </div>
+            <p class="text-xs sm:text-sm leading-relaxed text-emerald-950">${escapeHtml(q.explanation)}</p>
+          `;
+        } else {
+          state.hearts = Math.max(0, state.hearts - 1);
+
+          const chosenText = q.options[parsedChoice] || 'Unknown selection';
+          const correctText = q.options[parsedCorrect] || '';
+
+          state.mistakes.unshift({
+            id: `${unit.id}-${quizIndex}-${Date.now()}`,
+            unitId: unit.id,
+            unitTitle: unit.title,
+            topic: q.topic,
+            prompt: q.prompt,
+            chosenText,
+            correctText,
+            explanation: q.explanation,
+            timestamp: new Date().toLocaleString()
+          });
+          if (state.mistakes.length > 100) {
+            state.mistakes = state.mistakes.slice(0, 100);
+          }
+
+          saveState();
+          renderHud();
+
+          if (state.hearts <= 0) {
+            outOfHeartsBanner.classList.remove('hidden');
+          }
+
+          // Prominent red alert banner with bg-rose-50 border-rose-300
+          quizFeedbackBanner.className = 'mt-3 rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-900 p-4 space-y-2';
+          quizFeedbackBanner.innerHTML = `
+            <div class="font-extrabold text-sm flex items-center gap-2 text-rose-900">
+              <svg class="w-5 h-5 text-rose-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
+              <span>Not Quite (-1 Heart) — Logged to Mistake Review</span>
+            </div>
+            <div class="text-xs sm:text-sm space-y-1">
+              <p><strong class="font-extrabold">Your Choice:</strong> ${escapeHtml(chosenText)}</p>
+              <p><strong class="font-extrabold">Correct Answer:</strong> ${escapeHtml(correctText)}</p>
+            </div>
+            <div class="pt-1 border-t border-rose-200 text-xs sm:text-sm leading-relaxed">
+              <strong class="font-extrabold">Conceptual Review:</strong> ${escapeHtml(q.explanation)}
+            </div>
+          `;
+        }
+
+        quizScoreTracker.textContent = `Score: ${quizCorrectCount} / ${quizAnsweredCount}`;
+        quizFeedbackBanner.classList.remove('hidden');
+      }
+
+      function showQuizSummary(unit) {
+        quizQuestionBox.classList.add('hidden');
+        quizSummaryBox.classList.remove('hidden');
+        quizProgressBar.style.width = '100%';
+
+        const totalQ = unit.questions.length;
+        const prevBest = state.bestScores[unit.id];
+        if (!prevBest || quizCorrectCount > prevBest.correct) {
+          state.bestScores[unit.id] = { correct: quizCorrectCount, total: totalQ };
+        }
+
+        let earnedBonus = false;
+        if (!state.completedUnits.includes(unit.id)) {
+          state.completedUnits.push(unit.id);
+          state.xp += BONUS_XP_COMPLETION;
+          earnedBonus = true;
+        }
+
+        let unlockedNextUnit = null;
+        const nextUnit = COURSE_UNITS.find((u) => u.id === unit.id + 1);
+        if (nextUnit && !state.unlockedUnits.includes(nextUnit.id)) {
+          state.unlockedUnits.push(nextUnit.id);
+          unlockedNextUnit = nextUnit;
+        }
+
+        saveState();
+        renderHud();
+        renderSkillTree();
+
+        modalBestScore.textContent = `Best Quiz Score: ${state.bestScores[unit.id].correct}/${totalQ}`;
+        quizSummaryStats.textContent = `You scored ${quizCorrectCount} / ${totalQ} on ${unit.shortTitle}: ${unit.title}${earnedBonus ? ` (+${BONUS_XP_COMPLETION} Completion Bonus XP!)` : ''}`;
+
+        if (unlockedNextUnit) {
+          quizSummaryUnlockMsg.textContent = `Unlocked next module: ${unlockedNextUnit.shortTitle} — ${unlockedNextUnit.title}!`;
+        } else {
+          quizSummaryUnlockMsg.textContent = 'Module progress saved to your local study profile.';
+        }
+      }
+
+      function renderMistakesModal() {
+        mistakesListContainer.innerHTML = '';
+        if (state.mistakes.length === 0) {
+          mistakesListContainer.innerHTML = `
+            <div class="rounded-2xl bg-sky-50 border border-sky-200 p-6 text-center space-y-1">
+              <p class="text-sm font-extrabold text-sky-950">No logged mistakes yet</p>
+              <p class="text-xs text-slate-600">Any quiz question you answer incorrectly is saved here automatically with its explanation.</p>
+            </div>
+          `;
+          return;
+        }
+
+        state.mistakes.forEach((m) => {
+          const item = document.createElement('div');
+          item.className = 'rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-950 p-4 space-y-2';
+          item.innerHTML = `
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="px-2.5 py-0.5 rounded-full bg-white border border-rose-200 text-xs font-extrabold text-rose-800">
+                Unit ${escapeHtml(m.unitId)}: ${escapeHtml(m.unitTitle)} • ${escapeHtml(m.topic)}
+              </span>
+              <span class="text-[11px] text-rose-700 font-medium">${escapeHtml(m.timestamp || '')}</span>
+            </div>
+            <p class="text-sm font-extrabold text-slate-900">${escapeHtml(m.prompt)}</p>
+            <div class="text-xs sm:text-sm space-y-1">
+              <p><strong class="font-extrabold">Your Choice:</strong> ${escapeHtml(m.chosenText)}</p>
+              <p><strong class="font-extrabold">Correct Answer:</strong> ${escapeHtml(m.correctText)}</p>
+            </div>
+            <p class="text-xs sm:text-sm pt-1 border-t border-rose-200 leading-relaxed">
+              <strong class="font-extrabold">Review:</strong> ${escapeHtml(m.explanation)}
+            </p>
+          `;
+          mistakesListContainer.appendChild(item);
+        });
+      }
+
+      // Event Listeners
+      toggleExamModeBtn.addEventListener('click', () => {
+        state.examMode = !state.examMode;
+        saveState();
+        renderHud();
+        renderSkillTree();
+        showNotice(
+          state.examMode
+            ? 'Exam Prep Mode ON: All 7 units are unlocked for flexible study.'
+            : 'Exam Prep Mode OFF: Progression follows unlocked units.',
+          'info'
+        );
+      });
+
+      resetProgressBtn.addEventListener('click', () => {
+        state = createDefaultState();
+        saveState();
+        renderHud();
+        renderSkillTree();
+        showNotice('Progress, XP, hearts, and mistake log have been reset.', 'info');
+      });
+
+      closeUnitModalBtn.addEventListener('click', closeUnitModal);
+      unitModal.addEventListener('click', (e) => {
+        if (e.target === unitModal) closeUnitModal();
+      });
+
+      tabNotesBtn.addEventListener('click', () => switchModalTab('notes'));
+      tabQuizBtn.addEventListener('click', () => {
+        if (activeUnitId !== null) {
+          startQuizSession(activeUnitId);
+        }
+      });
+
+      startUnitQuizBtn.addEventListener('click', () => {
+        if (activeUnitId !== null) {
+          startQuizSession(activeUnitId);
+        }
+      });
+
+      quizBackToNotesBtn.addEventListener('click', () => switchModalTab('notes'));
+      submitAnswerBtn.addEventListener('click', handleSubmitAnswer);
+
+      nextQuestionBtn.addEventListener('click', () => {
+        quizIndex += 1;
+        renderQuizQuestion();
+      });
+
+      refillHeartsBtn.addEventListener('click', () => {
+        state.hearts = MAX_HEARTS;
+        saveState();
+        renderHud();
+        outOfHeartsBanner.classList.add('hidden');
+        submitAnswerBtn.disabled = false;
+      });
+
+      retakeQuizBtn.addEventListener('click', () => {
+        if (activeUnitId !== null) {
+          startQuizSession(activeUnitId);
+        }
+      });
+
+      finishQuizCloseBtn.addEventListener('click', closeUnitModal);
+
+      openMistakesBtn.addEventListener('click', () => {
+        renderMistakesModal();
+        mistakesModal.classList.remove('hidden');
+      });
+
+      function closeMistakesModal() {
+        mistakesModal.classList.add('hidden');
+      }
+
+      closeMistakesModalBtn.addEventListener('click', closeMistakesModal);
+      doneMistakesBtn.addEventListener('click', closeMistakesModal);
+      mistakesModal.addEventListener('click', (e) => {
+        if (e.target === mistakesModal) closeMistakesModal();
+      });
+
+      clearMistakesBtn.addEventListener('click', () => {
+        state.mistakes = [];
+        saveState();
+        renderHud();
+        renderMistakesModal();
+      });
+
+      // Initial render
+      renderHud();
+      renderSkillTree();
+      renderVideoHub();
+    })();
+  </script>
+</body>
+</html>
