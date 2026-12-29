@@ -4,8 +4,8 @@ Two browser-based study tools for CSCI 2021: Machine Architecture Class, hosted 
 
 | Tool | File | Link |
 | --- | --- | --- |
-| Final Exam Study Tool | `index.html` | https://aleg-m.github.io/machine-architecture-studytool/ |
-| Assembly Midterm 2 | `assemblylingo.html` | https://aleg-m.github.io/machine-architecture-studytool/assemblylingo.html |
+| Final Exam Tool | `index.html` | https://aleg-m.github.io/machine-architecture-studytool/ |
+| Assembly Midterm | `assemblylingo.html` | https://aleg-m.github.io/machine-architecture-studytool/assemblylingo.html |
 
 ## How to use
 
